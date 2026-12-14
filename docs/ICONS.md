@@ -4,11 +4,16 @@ The previous app and menu icons were inherited from SSHadow. These replacements 
 
 - App: `TailMount.icon/Assets/TailMount.png`, generated with the built-in image generation tool, composed and masked by Xcode Icon Composer.
 - Menu: `SSHadow/Assets.xcassets/tailmount.drive.imageset/tailmount.drive.svg`, a native vector template. macOS controls light/dark tint; inactive nodes use reduced alpha.
+- Finder sidebar: `Extension/Assets.xcassets/TailMountSidebar.symbolset`, a custom SF Symbol bundled with the File Provider extension and selected by `CFBundleIcons.CFBundlePrimaryIcon.CFBundleSymbolName`. Its Regular S/M/L variants use filled outlines; the four highlighted nodes are larger so the motif survives monochrome rendering.
 - Motif: a compact drive with nine nodes. The middle row and bottom-center node are highlighted, as requested. The artwork is an independent TailMount icon, inspired by the Tailscale dot motif.
 
 ![Compiled app icon](assets/tailmount-app-icon.png)
 
 ![Compiled menu asset, light and dark](assets/tailmount-menu-preview.png)
+
+![Compiled Finder symbol at 16, 24 and 36 points, light and dark](assets/tailmount-sidebar-preview.png)
+
+The sidebar symbol was checked in the signed build as an `NSSymbolImageRep`, then in Finder on macOS 26.5.2. Finder retained the previous icon after replacing the app; relaunching Finder refreshed it without removing or recreating the File Provider domain. The app and extension build numbers were advanced together to 2.
 
 ## Final image prompt
 

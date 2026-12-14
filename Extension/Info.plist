@@ -9,7 +9,7 @@
 		<key>CFBundlePrimaryIcon</key>
 		<dict>
 			<key>CFBundleSymbolName</key>
-			<string>externaldrive.badge.icloud</string>
+			<string>TailMountSidebar</string>
 		</dict>
 	</dict>
 	<key>NSExtension</key>
