@@ -5,7 +5,8 @@
 - Base commit: `d9b1d119388746a4fc35aea2ed273ac63c9834f0`
 - Imported: 2026-12-12 (Asia/Tokyo)
 - License: MIT; original [LICENSE](LICENSE) retained unchanged.
-- Local remote: `upstream`; no remote fork has been created or pushed.
+- Original remote: `upstream`.
+- TailMount public repository: https://github.com/maru-n/TailMount (`origin`).
 - Original project, scheme, framework names, source directories, and tests are retained.
 
 ## Runtime identity
@@ -23,5 +24,5 @@
 
 These are development identifiers. Configure the corresponding identifiers and
 App Group for the signing team before installing the app. Side-by-side runtime
-verification with SSHadow is still pending. Source names such as `SSHadow` and
-the inherited icon remain until the later UI simplification phase.
+verification with SSHadow is still pending. Source names such as `SSHadow` remain to reduce structural churn. The application
+and menu bar icons are new TailMount assets; see [icon design notes](docs/ICONS.md).

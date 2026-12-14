@@ -22,9 +22,10 @@ public struct CurrentAnchorResponse: Message, PrettyDescribable {
 
 public struct LimitsRequest: CoreRequestType, PrettyDescribable {
     public typealias Response = LimitsResponse
+    public let itemId: String?
     public var wrapped: CoreRequest { .limits(self) }
 
-    public init() {}
+    public init(itemId: String? = nil) { self.itemId = itemId }
 }
 
 public struct LimitsResponse: Message, PrettyDescribable {
@@ -37,9 +38,10 @@ public struct LimitsResponse: Message, PrettyDescribable {
 
 public struct IgnoreFilenamesRequest: CoreRequestType, PrettyDescribable {
     public typealias Response = IgnoreFilenamesResponse
+    public let itemId: String?
     public var wrapped: CoreRequest { .ignoreFilenames(self) }
 
-    public init() {}
+    public init(itemId: String? = nil) { self.itemId = itemId }
 }
 
 public struct IgnoreFilenamesResponse: Message, PrettyDescribable {

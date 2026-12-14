@@ -114,14 +114,13 @@ final class TestCommands {
 
     private func trustHostKey(name: String) async throws {
         let config = try config(for: name)
-        guard
-            case .offline(.failed(.hostKeyChanged(let hostKey))) =
-                Connections.shared.status(for: config.id)
-        else {
-            throw Error(message: "\"\(name)\" has no changed host key")
+        switch Connections.shared.status(for: config.id) {
+        case .offline(.failed(.hostKeyChanged(let key))), .offline(.failed(.hostKeyNotTrusted(let key))):
+            config.trustHostKey(key)
+            await config.enable()
+        default:
+            throw Error(message: "\"\(name)\" has no host key awaiting confirmation")
         }
-        config.trustHostKey(hostKey)
-        await config.enable()
     }
 
     private func create(

@@ -9,7 +9,7 @@ struct MenuBarIcon: View {
     private let fps: Double = 30
 
     var body: some View {
-        Image(isLoading ? "sshadow.badge.base" : "sshadow.badge.cloud")
+        Image("tailmount.drive")
             .resizable()
             .scaledToFit()
             .overlay(alignment: .bottomLeading) {

@@ -32,6 +32,7 @@ struct OpensRequestedWindows: ViewModifier {
                 FetchDescriptor<ConnectionConfigModel>(predicate: #Predicate { $0.id == id })
             ).first
             openWindow.inFront(id: "connections")
+            logger.notice("Opened authentication settings for device: \(id)")
         }
     }
 }

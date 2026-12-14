@@ -487,6 +487,11 @@ package actor SessionSupervisor {
         guard let configuration = demandConfiguration else {
             throw CoreError.serverUnreachable
         }
+        if case .offline(.failed(let error)) = state, !error.isRetryable {
+            // Keep authentication failures visible until the user updates the
+            // settings or confirms the key. Do not turn them into reachability errors.
+            throw error
+        }
         guard retryAfter.map({ ContinuousClock.now >= $0 }) ?? true else {
             throw CoreError.serverUnreachable
         }
@@ -504,7 +509,9 @@ package actor SessionSupervisor {
             } catch {
                 self.retryAfter = .now + .seconds(30)
                 if self.demandConfiguration != nil, case .offline = self.state {
-                    self.state = .offline(.failed(ConnectionError(from: error)))
+                    let failure = error is ConnectionConfig.ValidationError
+                        ? ConnectionError.authenticationFailed : ConnectionError(from: error)
+                    self.state = .offline(.failed(failure))
                 }
                 if let error = error as? ConnectionError,
                     [.authenticationFailed, .invalidPrivateKey].contains(error)

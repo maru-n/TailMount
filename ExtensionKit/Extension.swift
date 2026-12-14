@@ -251,7 +251,7 @@ public class Extension: NSObject, NSFileProviderReplicatedExtension,
             remaining.intersects(with: .writeFields), let url = url
         {
             let fileSize = try FileManager.default.size(of: url)
-            let limits = try await client.limits()
+            let limits = try await client.limits(for: parentId)
             let chunkSize = limits.maxWriteLength
             let fileTransferUnits = Int64(
                 (fileSize + chunkSize - 1) / chunkSize
@@ -353,6 +353,18 @@ public class Extension: NSObject, NSFileProviderReplicatedExtension,
                 + "options: \(options), " + "request: \(request)"
         )
 
+        if let route = TailMountCollection.parse(item.itemIdentifier.rawValue),
+           TailMountCollection.isDeviceRoot(item.itemIdentifier.rawValue) {
+            // Creating a child changes the virtual folder's timestamp locally.
+            // Acknowledge metadata without trying to chmod a remote filesystem
+            // root or leaving the synthetic folder in a permanent error state.
+            guard changedFields.isSubset(of: .attrFields), newContents == nil else {
+                throw CoreError.permissionDenied
+            }
+            let device = CollectionDevice(id: route.device, name: item.filename, enabled: true)
+            return (FPItem(item: device.item), [], false)
+        }
+
         var remaining = changedFields
         let steps = progress.steps()
 
@@ -379,7 +391,7 @@ public class Extension: NSObject, NSFileProviderReplicatedExtension,
             }
 
             let fileSize = try size(of: newContents)
-            let limits = try await client.limits()
+            let limits = try await client.limits(for: item.itemIdentifier)
             let chunkSize = limits.maxWriteLength
             let fileTransferUnits = Int64(
                 (fileSize + chunkSize - 1) / chunkSize
@@ -519,13 +531,13 @@ public class Extension: NSObject, NSFileProviderReplicatedExtension,
     ) async throws(CoreError) -> IgnoreSnapshot? {
         guard let parentId, parentId != .trashContainer else { return nil }
 
-        let filenames = try await client.ignoreFilenames()
+        let filenames = try await client.ignoreFilenames(for: parentId)
         guard !filenames.isEmpty else { return nil }
 
         let root: URL
         let parent: URL
         do {
-            root = try await localUrl(.rootContainer)
+            root = try await localUrl(TailMountCollection.deviceRoot(containing: parentId) ?? .rootContainer)
             parent = try await localUrl(parentId)
         } catch {
             logger.error(

@@ -1,4 +1,4 @@
-# TailMount — Software Specification v0.2
+# TailMount — Software Specification v0.3
 
 ## 1. Overview
 
@@ -76,9 +76,10 @@ Tailscale API keyは不要とする。
 
 SSHadowのApple File Provider Framework実装を再利用する。
 
-- デバイスごとにNSFileProviderDomainを登録する。
-- Finderの「場所」に各デバイスを表示する。
-- 表示名はデバイス名とする。
+- NSFileProviderDomainを1つ登録し、Finderの「場所」にTailMountを表示する。
+- TailMount直下に各デバイスをフォルダとして表示する（2026-12-14の追加要件）。
+- デバイスフォルダの表示名はデバイス名とする。
+- 各デバイスのSSH接続・設定・キャッシュは独立して管理する。
 - デバイスIDと既存の接続プロファイルUUIDとの対応を永続化する。
 - マウント開始位置はデフォルトでリモートユーザーのホームディレクトリとする。
 - `/` 等の任意パスを開始位置に設定できる。

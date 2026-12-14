@@ -8,8 +8,8 @@ extension ConnectionConfigModel {
     func resolveFolderUrl() async -> URL? {
         guard isEnabled() else { return nil }
         do {
-            return try await domain.manager.getUserVisibleURL(
-                for: .rootContainer
+            return try await TailMountCollection.domain.manager.getUserVisibleURL(
+                for: NSFileProviderItemIdentifier(TailMountCollection.identifier(device: id))
             )
         } catch {
             logger.error("Failed to resolve URL for \(self): \(error)")

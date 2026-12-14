@@ -2,14 +2,14 @@
 
 Tailscale上のSSH/SFTPデバイスをFinderからオンデマンドで利用するmacOSアプリ。仕様は[SPEC.md](SPEC.md)。
 
-2026-12-14: Xcode 26.6で署名付きアプリとFinder拡張のビルド・起動を確認。Tailscale端末の自動登録とオンデマンド接続を有効にした。実機では12台の自動登録と、検証用SSHサーバーへのFinder経由の読み書きを確認している。
+2026-12-14: Xcode 26.6で署名付きアプリとFinder拡張のビルド・起動を確認。Tailscale端末の自動登録とオンデマンド接続を有効にした。Finderの場所を1つの「TailMount」にまとめ、その配下に12台を表示する。統合後も検証用SSHサーバーへのFinder経由の読み書きを確認した。
 
 SSHadow v1.7.0をベースに、既存のSwiftUI・File Provider・SwiftRussh・Keychain・転送処理とテストを引き継いでいる。フォーク元とcommitは[UPSTREAM.md](UPSTREAM.md)、実装状況と実機検証の手順は[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)を参照。
 
 ## 現在の実装
 
 - 起動時と60秒ごとのTailscale検出。最大8並列・各2秒のTCP確認だけを行い、検出時にはSSH認証しない。
-- 安定したデバイスIDとプロファイルUUIDを保存し、候補をFinderへ自動登録する。オフラインやCLIエラーで登録を削除しない。
+- 安定したデバイスIDとプロファイルUUIDを保存し、1つのTailMount配下へ候補をフォルダとして自動登録する。オフラインやCLIエラーで登録を削除しない。
 - Finderの閲覧・ファイル要求でSSH接続。同時要求は1接続を共有し、転送中は維持、5分間の未使用で切断する。Finderの場所は残る。
 - 初回ホスト鍵を明示確認。SSHユーザー名・認証方式は端末別に設定でき、既存のKeychainを使う。
 - 定期走査を停止し、要求されたフォルダだけを更新する。競合ファイルを自動移動せず、未転送のローカル編集を保持する。
@@ -20,9 +20,11 @@ SSHadow v1.7.0をベースに、既存のSwiftUI・File Provider・SwiftRussh・
 
 ## このMacで使う
 
-`~/Applications/TailMount.app`を起動し、Finderの「場所」またはメニューの端末名から開く。初回アクセス時は端末のホスト鍵を確認し、必要に応じてユーザー名と認証方式を設定する。Tailscale SSHを使わない端末ではPrivate KeyまたはPasswordを選ぶ。
+`~/Applications/TailMount.app`を起動し、Finderの「場所」→「TailMount」→端末名、またはメニューの端末名から開く。初回アクセス時は端末のホスト鍵を確認し、必要に応じてユーザー名と認証方式を設定する。Tailscale SSHを使わない端末ではPrivate KeyまたはPasswordを選ぶ。
 
 現在はPersonal Teamの開発署名。provisioning profileの期限は2026-12-21 17:25 JSTで、期限後はXcodeで再ビルド・再インストールが必要になる。
+
+SSH設定の再利用は設計検討段階。[既存SSH設定の再利用案](docs/SSH-CONFIG-DESIGN.md)に選択肢と導入順序を記録している。
 
 ## 検出処理のテスト・動作確認
 

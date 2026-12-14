@@ -37,6 +37,9 @@ public class FPItem: NSObject, NSFileProviderItem {
     }
 
     public var capabilities: NSFileProviderItemCapabilities {
+        if TailMountCollection.isDeviceRoot(item.rawId) {
+            return [.allowsReading, .allowsWriting]
+        }
         return [
             .allowsReading, .allowsWriting, .allowsRenaming, .allowsReparenting,
             .allowsDeleting,

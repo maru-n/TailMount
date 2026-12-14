@@ -8,7 +8,7 @@ typealias UnreachableHandler = @Sendable (_ otherExtension: URL?) -> Void
 
 protocol XPCBroker {
     func broker(
-        exporting service: CoreService,
+        exporting service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) async
     func ready() async -> Bool
@@ -32,7 +32,7 @@ actor DomainXPCBroker: XPCBroker {
     }
 
     func broker(
-        exporting service: CoreService,
+        exporting service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) async {
         if case .connected = state { return }
@@ -49,7 +49,7 @@ actor DomainXPCBroker: XPCBroker {
 
     @discardableResult
     private func start(
-        service: CoreService,
+        service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) -> Task<Void, Never> {
         if case .brokering(let task) = state { task.cancel() }
@@ -61,7 +61,7 @@ actor DomainXPCBroker: XPCBroker {
     }
 
     private func connect(
-        service: CoreService,
+        service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) async {
         while !Task.isCancelled {
@@ -111,7 +111,7 @@ actor DomainXPCBroker: XPCBroker {
 
     private func attach(
         _ connection: NSXPCConnection,
-        service: CoreService,
+        service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) async throws {
         connection.exportedInterface = NSXPCInterface(with: CoreXPC.self)
@@ -140,7 +140,7 @@ actor DomainXPCBroker: XPCBroker {
 
     private func invalidated(
         _ connection: NSXPCConnection,
-        service: CoreService,
+        service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) {
         switch state {

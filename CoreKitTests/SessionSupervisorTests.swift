@@ -25,7 +25,7 @@ private actor SpyXPCBroker: XPCBroker {
     }
 
     func broker(
-        exporting service: CoreService,
+        exporting service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) async {
         calls.append(.broker)

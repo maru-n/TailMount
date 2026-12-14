@@ -171,13 +171,13 @@ extension CoreClient {
         return response.anchor
     }
 
-    public func limits() async throws(CoreError) -> Limits {
-        let response = try await perform(LimitsRequest())
+    public func limits(for itemId: NSFileProviderItemIdentifier? = nil) async throws(CoreError) -> Limits {
+        let response = try await perform(LimitsRequest(itemId: itemId?.rawValue))
         return response.limits
     }
 
-    public func ignoreFilenames() async throws(CoreError) -> [String] {
-        let response = try await perform(IgnoreFilenamesRequest())
+    public func ignoreFilenames(for itemId: NSFileProviderItemIdentifier? = nil) async throws(CoreError) -> [String] {
+        let response = try await perform(IgnoreFilenamesRequest(itemId: itemId?.rawValue))
         return response.filenames
     }
 

@@ -17,8 +17,10 @@ public enum OfflineReason: Equatable, Sendable {
             "The connection is disconnecting."
         case .paused:
             "The connection is paused. Resume it from the SSHadow menu."
-        case .failed(.hostKeyChanged), .failed(.hostKeyNotTrusted):
-            "The server's host key changed. Open SSHadow to review it."
+        case .failed(.hostKeyNotTrusted):
+            "Confirm this device's SSH host key in TailMount before connecting."
+        case .failed(.hostKeyChanged):
+            "The server's host key changed. Open TailMount to review it."
         case .failed:
             "The server is unreachable. Check your network connection."
         case .xpcUnreachable:

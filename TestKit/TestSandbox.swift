@@ -19,7 +19,7 @@ enum TestSandboxError: Error {
 
 struct NoopXPCBroker: XPCBroker {
     func broker(
-        exporting service: CoreService,
+        exporting service: any CoreXPC & Sendable,
         onUnreachable: @escaping UnreachableHandler
     ) async {}
     func ready() async -> Bool { true }

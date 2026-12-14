@@ -1839,3 +1839,26 @@ final class ItemTemplate: NSObject, NSFileProviderItem {
         self.isMostRecentVersionDownloaded = isMostRecentVersionDownloaded
     }
 }
+
+struct CollectionFolderMetadataTests {
+    @Test func virtualDeviceMetadataIsAcknowledgedWithoutRemoteRequests() async throws {
+        let device = CollectionDevice(id: UUID(), name: "Server", enabled: true)
+        let ext = Extension(client: CoreClient(domain: TailMountCollection.domain)) { _ in
+            Issue.record("Virtual metadata must not access a remote folder")
+            throw CoreError.serverUnreachable
+        }
+        let item = FPItem(item: device.item)
+        let (updated, pending, fetch) = try await ext.modifyItem(
+            item, baseVersion: NSFileProviderItemVersion(),
+            changedFields: [.contentModificationDate, .fileSystemFlags],
+            contents: nil, request: NSFileProviderRequest(), progress: Progress())
+        #expect(updated?.itemIdentifier == item.itemIdentifier)
+        #expect(pending.isEmpty)
+        #expect(!fetch)
+        await #expect(throws: CoreError.permissionDenied) {
+            try await ext.modifyItem(item, baseVersion: NSFileProviderItemVersion(),
+                changedFields: [.filename], contents: nil,
+                request: NSFileProviderRequest(), progress: Progress())
+        }
+    }
+}

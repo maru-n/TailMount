@@ -56,10 +56,11 @@ final class TailscaleCoordinator {
 
     private func prepareEnabledProfiles() async {
         do {
-            let profiles = try SSHadowApp.modelContainer.mainContext.fetch(
-                FetchDescriptor<ConnectionConfigModel>(predicate: #Predicate { $0.enabled })
-            )
-            for profile in profiles where !prepared.contains(profile.id) {
+            let profiles = try SSHadowApp.modelContainer.mainContext.fetch(FetchDescriptor<ConnectionConfigModel>())
+            try await DomainRegistry.shared.configureCollection(devices: profiles.map {
+                CollectionDevice(id: $0.id, name: $0.displayName, enabled: $0.enabled)
+            })
+            for profile in profiles where profile.enabled && !prepared.contains(profile.id) {
                 let id = profile.id
                 do {
                     try await DomainRegistry.shared.prepareOnDemand(domain: profile.domain) {
@@ -70,6 +71,7 @@ final class TailscaleCoordinator {
                     logger.error("Finder registration failed for \(profile.displayName): \(error)")
                 }
             }
+            try await DomainRegistry.shared.migrateDeviceDomains()
         } catch {
             logger.error("Failed to read saved devices: \(error)")
         }
