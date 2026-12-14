@@ -1,12 +1,14 @@
 Port 2248
 
-ListenAddress 0.0.0.0
-ListenAddress ::
+# Test fixtures are accessible only from this Mac.
+ListenAddress 127.0.0.1
+ListenAddress ::1
 
 StrictModes no
 
-UsePAM yes
-PasswordAuthentication yes
+# Authenticate only with the disposable fixture key, without system login policy.
+UsePAM no
+PasswordAuthentication no
 PubkeyAuthentication yes
 KbdInteractiveAuthentication no
 GSSAPIAuthentication no

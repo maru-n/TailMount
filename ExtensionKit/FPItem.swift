@@ -39,7 +39,7 @@ public class FPItem: NSObject, NSFileProviderItem {
     public var capabilities: NSFileProviderItemCapabilities {
         return [
             .allowsReading, .allowsWriting, .allowsRenaming, .allowsReparenting,
-            .allowsTrashing, .allowsDeleting,
+            .allowsDeleting,
         ]
     }
 

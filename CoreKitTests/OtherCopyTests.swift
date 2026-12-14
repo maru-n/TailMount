@@ -4,40 +4,40 @@ import Testing
 @testable import CoreKit
 
 private let home = URL(filePath: "/Users/me", directoryHint: .isDirectory)
-private let installed = URL(filePath: "/Applications/SSHadow.app")
+private let installed = URL(filePath: "/Applications/TailMount.app")
 private let translocated = URL(
     filePath:
-        "/private/var/folders/x_/abc/T/AppTranslocation/1234/d/SSHadow.app"
+        "/private/var/folders/x_/abc/T/AppTranslocation/1234/d/TailMount.app"
 )
 
 struct OtherCopyTests {
     @Test func describesCopiesByLocation() {
-        let other = URL(filePath: "/Volumes/SSHadow/SSHadow.app")
+        let other = URL(filePath: "/Volumes/SSHadow/TailMount.app")
 
         #expect(
             interferenceDetail(other: other, own: installed, home: home)
-                == "The copy at /Volumes/SSHadow/SSHadow.app is syncing this folder "
-                + "instead of this one at /Applications/SSHadow.app."
+                == "The copy at /Volumes/SSHadow/TailMount.app is syncing this folder "
+                + "instead of this one at /Applications/TailMount.app."
         )
     }
 
     @Test func shortensTheHomeFolder() {
-        let other = URL(filePath: "/Users/me/Downloads/SSHadow.app")
+        let other = URL(filePath: "/Users/me/Downloads/TailMount.app")
 
         #expect(
             interferenceDetail(other: other, own: installed, home: home)
-                == "The copy at ~/Downloads/SSHadow.app is syncing this folder "
-                + "instead of this one at /Applications/SSHadow.app."
+                == "The copy at ~/Downloads/TailMount.app is syncing this folder "
+                + "instead of this one at /Applications/TailMount.app."
         )
     }
 
     @Test func leavesSimilarlyNamedFoldersAlone() {
-        let other = URL(filePath: "/Users/mel/SSHadow.app")
+        let other = URL(filePath: "/Users/mel/TailMount.app")
 
         #expect(
             interferenceDetail(other: other, own: installed, home: home)
-                == "The copy at /Users/mel/SSHadow.app is syncing this folder "
-                + "instead of this one at /Applications/SSHadow.app."
+                == "The copy at /Users/mel/TailMount.app is syncing this folder "
+                + "instead of this one at /Applications/TailMount.app."
         )
     }
 
@@ -45,16 +45,16 @@ struct OtherCopyTests {
         #expect(
             interferenceDetail(other: translocated, own: installed, home: home)
                 == "A copy opened from Downloads or a disk image is syncing this "
-                + "folder instead of this one at /Applications/SSHadow.app."
+                + "folder instead of this one at /Applications/TailMount.app."
         )
     }
 
     @Test func describesTranslocatedOwnCopyWithoutItsPath() {
-        let other = URL(filePath: "/Applications/SSHadow.app")
+        let other = URL(filePath: "/Applications/TailMount.app")
 
         #expect(
             interferenceDetail(other: other, own: translocated, home: home)
-                == "The copy at /Applications/SSHadow.app is syncing this folder "
+                == "The copy at /Applications/TailMount.app is syncing this folder "
                 + "instead of this one."
         )
     }
@@ -62,7 +62,7 @@ struct OtherCopyTests {
     @Test func findsTheAppContainingAnExtension() {
         let appex = URL(
             filePath:
-                "/Users/me/Downloads/SSHadow.app/Contents/PlugIns/Extension.appex/",
+                "/Users/me/Downloads/TailMount.app/Contents/PlugIns/Extension.appex/",
             directoryHint: .isDirectory
         )
 
@@ -72,29 +72,29 @@ struct OtherCopyTests {
                 own: installed,
                 home: home
             )
-                == "The copy at ~/Downloads/SSHadow.app is syncing this folder "
-                + "instead of this one at /Applications/SSHadow.app."
+                == "The copy at ~/Downloads/TailMount.app is syncing this folder "
+                + "instead of this one at /Applications/TailMount.app."
         )
     }
 
     @Test func fixDescribesTheOtherCopyAndHowToUnregisterIt() {
         let appex = URL(
             filePath:
-                "/Users/me/Downloads/SSHadow.app/Contents/PlugIns/Extension.appex/",
+                "/Users/me/Downloads/TailMount.app/Contents/PlugIns/Extension.appex/",
             directoryHint: .isDirectory
         )
 
         let fix = UnreachableFix(otherExtension: appex, home: home)
 
-        #expect(fix.otherCopy == "The copy at ~/Downloads/SSHadow.app")
+        #expect(fix.otherCopy == "The copy at ~/Downloads/TailMount.app")
         #expect(
-            fix.otherApp == URL(filePath: "/Users/me/Downloads/SSHadow.app")
+            fix.otherApp == URL(filePath: "/Users/me/Downloads/TailMount.app")
         )
         #expect(
             fix.command
-                == "pluginkit -r /Users/me/Downloads/SSHadow.app/Contents/PlugIns/Extension.appex\n"
+                == "pluginkit -r /Users/me/Downloads/TailMount.app/Contents/PlugIns/Extension.appex\n"
                 + "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/"
-                + "LaunchServices.framework/Support/lsregister -u /Users/me/Downloads/SSHadow.app\n"
+                + "LaunchServices.framework/Support/lsregister -u /Users/me/Downloads/TailMount.app\n"
                 + "killall fileproviderd"
         )
     }
@@ -120,18 +120,18 @@ struct OtherCopyTests {
         let fix = UnreachableFix(
             otherExtension: URL(
                 filePath:
-                    "/Volumes/SSHadow Beta/SSHadow.app/Contents/PlugIns/Extension.appex"
+                    "/Volumes/SSHadow Beta/TailMount.app/Contents/PlugIns/Extension.appex"
             ),
             home: home
         )
 
         #expect(
             fix.command.hasPrefix(
-                "pluginkit -r /Volumes/SSHadow\\ Beta/SSHadow.app/Contents/PlugIns/Extension.appex\n"
+                "pluginkit -r /Volumes/SSHadow\\ Beta/TailMount.app/Contents/PlugIns/Extension.appex\n"
             )
         )
         #expect(
-            fix.command.contains(" -u /Volumes/SSHadow\\ Beta/SSHadow.app\n")
+            fix.command.contains(" -u /Volumes/SSHadow\\ Beta/TailMount.app\n")
         )
     }
 

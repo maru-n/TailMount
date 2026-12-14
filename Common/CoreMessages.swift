@@ -131,11 +131,13 @@ public struct ItemResponse: Message, PrettyDescribable {
 public struct ListRequest: CoreRequestType, PrettyDescribable {
     public typealias Response = ListResponse
     public let itemId: String
+    public let connectIfNeeded: Bool?
 
     public var wrapped: CoreRequest { .list(self) }
 
-    public init(itemId: String) {
+    public init(itemId: String, connectIfNeeded: Bool = true) {
         self.itemId = itemId
+        self.connectIfNeeded = connectIfNeeded
     }
 }
 

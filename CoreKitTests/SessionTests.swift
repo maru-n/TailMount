@@ -249,6 +249,78 @@ extension Session {
 }
 
 struct SessionTests {
+    struct OnDemandTests {
+        @Test func uploadsAndRefreshesWithoutHousekeepingDirectories() async throws {
+            let sandbox = TestSandbox()
+            sandbox.onDemand = true
+            try sandbox.createFile(at: "source.txt", in: .group, contents: "local edit")
+            let session = try await sandbox.getSession()
+            await session.start()
+            let item = try await session.upload(
+                "new.txt", to: .rootContainer,
+                file: sandbox.url(for: "source.txt", in: .group),
+                baseRevision: nil, snapshot: nil, progress: Progress()
+            )
+            #expect(try sandbox.contents(of: "new.txt") == "local edit")
+            try sandbox.createFile(at: "appeared.txt", contents: "server edit")
+            let names = try await session.list(for: .rootContainer).map(\.name)
+            #expect(names.contains("appeared.txt"))
+            #expect(!sandbox.exists(at: ".sshadow"))
+            #expect(!names.contains { $0.hasPrefix(".tailmount-upload-") })
+            try await session.removeFile(for: item.id, baseRevision: item.revision, snapshot: nil)
+            #expect(!sandbox.exists(at: "new.txt"))
+            await session.stop()
+            await session.close()
+        }
+
+        @Test func conflictingUploadAndDeletePreserveBothCopies() async throws {
+            let sandbox = TestSandbox()
+            sandbox.onDemand = true
+            try sandbox.createFile(at: "file.txt", contents: "original")
+            try sandbox.createFile(at: "edit.txt", in: .group, contents: "pending local edit")
+            let session = try await sandbox.getSession()
+            let item = try await session.item(at: "file.txt")
+            try sandbox.createFile(at: "file.txt", contents: "changed on the server")
+            await #expect(throws: CoreError.cannotSynchronize) {
+                try await session.upload(
+                    "file.txt", to: .rootContainer,
+                    file: sandbox.url(for: "edit.txt", in: .group),
+                    baseRevision: item.revision, snapshot: nil, progress: Progress()
+                )
+            }
+            await #expect(throws: CoreError.cannotSynchronize) {
+                try await session.removeFile(for: item.id, baseRevision: item.revision, snapshot: nil)
+            }
+            #expect(try sandbox.contents(of: "file.txt") == "changed on the server")
+            #expect(try String(contentsOf: sandbox.url(for: "edit.txt", in: .group), encoding: .utf8) == "pending local edit")
+            #expect(!sandbox.exists(at: ".sshadow"))
+            let names = try FileManager.default.contentsOfDirectory(atPath: sandbox.url(in: .remote).path)
+            #expect(names == ["file.txt"])
+            await session.close()
+        }
+
+        @Test func cancelledUploadKeepsOriginalWithoutStagingLeftovers() async throws {
+            let sandbox = TestSandbox()
+            sandbox.onDemand = true
+            try sandbox.createFile(at: "file.txt", contents: "original")
+            try sandbox.createFile(at: "edit.txt", in: .group, contents: "pending")
+            let session = try await sandbox.getSession()
+            let item = try await session.item(at: "file.txt")
+            let progress = Progress()
+            progress.cancel()
+            await #expect(throws: CoreError.userCancelled) {
+                try await session.upload(
+                    "file.txt", to: .rootContainer,
+                    file: sandbox.url(for: "edit.txt", in: .group),
+                    baseRevision: item.revision, snapshot: nil, progress: progress
+                )
+            }
+            #expect(try sandbox.contents(of: "file.txt") == "original")
+            #expect(!sandbox.exists(at: ".sshadow"))
+            await session.close()
+        }
+    }
+
     struct NameChildParentPathTests {
         @Test func nameReturnsFilenameForItem() async throws {
             let sandbox = TestSandbox()

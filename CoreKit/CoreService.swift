@@ -62,71 +62,91 @@ extension CoreService {
     private func handle(_ request: CoreRequest) async throws -> Data {
         switch request {
         case .currentAnchor(let request):
-            try await respond { session in
+            if await supervisor.isOnDemand {
+                return try CoreResult.success(
+                    CurrentAnchorResponse(anchor: await supervisor.currentAnchorWithoutConnecting())
+                ).encoded()
+            }
+            return try await respond { session in
                 try await self.currentAnchor(session, request)
             }
         case .limits(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.limits(session, request)
             }
         case .ignoreFilenames(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.ignoreFilenames(session, request)
             }
         case .name(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.name(session, request)
             }
         case .child(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.child(session, request)
             }
         case .parent(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.parent(session, request)
             }
         case .item(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.item(session, request)
             }
         case .list(let request):
-            try await respond { session in
+            if request.itemId == NSFileProviderItemIdentifier.trashContainer.rawValue,
+                await supervisor.isOnDemand
+            {
+                return try CoreResult.success(ListResponse(fileInfos: [])).encoded()
+            }
+            return try await respond(connectIfNeeded: request.connectIfNeeded ?? true) { session in
                 try await self.list(session, request)
             }
         case .setWatched(let request):
-            try await respond { session in
+            if await supervisor.isOnDemand {
+                return try CoreResult.success(SetWatchedResponse()).encoded()
+            }
+            return try await respond(connectIfNeeded: false) { session in
                 try await self.setWatched(session, request)
             }
         case .changes(let request):
-            try await respond { session in
+            if await supervisor.isOnDemand {
+                let (anchor, changes) = await supervisor.changesWithoutConnecting(since: request.anchor)
+                return try CoreResult.success(ChangesResponse(anchor: anchor, changes: changes)).encoded()
+            }
+            return try await respond { session in
                 try await self.changes(session, request)
             }
         case .materializedItemsChanged(let request):
-            try await respond { session in
+            if await supervisor.isOnDemand {
+                return try CoreResult.success(MaterializedItemsChangedResponse()).encoded()
+            }
+            return try await respond(connectIfNeeded: false) { session in
                 try await self.materializedItemsChanged(session, request)
             }
         case .setAttributes(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.setAttributes(session, request)
             }
         case .createSymlink(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.createSymlink(session, request)
             }
         case .createDirectory(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.createDirectory(session, request)
             }
         case .move(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.move(session, request)
             }
         case .removeFile(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.removeFile(session, request)
             }
         case .removeDirectory(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.removeDirectory(session, request)
             }
         }
@@ -334,7 +354,7 @@ extension CoreService {
     ) async throws -> Data {
         switch request {
         case .upload(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.upload(
                     session,
                     request,
@@ -342,7 +362,7 @@ extension CoreService {
                 )
             }
         case .download(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.download(
                     session,
                     request,
@@ -350,7 +370,7 @@ extension CoreService {
                 )
             }
         case .stream(let request):
-            try await respond { session in
+            return try await respond { session in
                 try await self.stream(
                     session,
                     request,
@@ -410,13 +430,27 @@ extension CoreService {
 
 extension CoreService {
     private func respond<Response: Message>(
+        connectIfNeeded: Bool = true,
         _ operation: @Sendable (Session) async throws -> Response
     ) async throws -> Data {
         let result: CoreResult<Response>
         do {
-            result = .success(try await supervisor.withSession(operation))
+            result = .success(try await supervisor.withSession(connectIfNeeded: connectIfNeeded, operation))
         } catch {
-            result = .failure(CoreError(from: error))
+            if let connectionError = error as? ConnectionError {
+                switch connectionError {
+                case .authenticationFailed, .invalidPrivateKey, .hostKeyChanged, .hostKeyNotTrusted:
+                    result = .failure(.notAuthenticated)
+                case .cancelled:
+                    result = .failure(.userCancelled)
+                default:
+                    result = .failure(.serverUnreachable)
+                }
+            } else if error is ConnectionConfig.ValidationError {
+                result = .failure(.notAuthenticated)
+            } else {
+                result = .failure(CoreError(from: error))
+            }
         }
         logger.debug(">>>: \(result.shortDescription)")
         return try result.encoded()

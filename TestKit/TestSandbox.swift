@@ -43,7 +43,7 @@ extension ConnectionError {
             .connectionLost, .unknown:
             true
         case .unknownHost, .invalidPrivateKey, .authenticationFailed,
-            .hostKeyChanged, .remotePathNotFound, .remotePathNotDirectory,
+            .hostKeyChanged, .hostKeyNotTrusted, .remotePathNotFound, .remotePathNotDirectory,
             .cancelled:
             false
         }
@@ -87,6 +87,7 @@ package class TestSandbox {
     package var poll: PollSettings?
     package var connectTimeout: Duration
     package var maxReconnectDelay: Duration
+    package var onDemand = false
     package let domain: NSFileProviderDomain
     package let materializedItems = FakeMaterializedItems()
     package let events = Events<ContinuousClock>()
@@ -128,7 +129,7 @@ package class TestSandbox {
 
     package var config: ConnectionConfig {
         get throws {
-            try ConnectionConfig(
+            var result = try ConnectionConfig(
                 id: id,
                 name: name,
                 host: host,
@@ -145,6 +146,8 @@ package class TestSandbox {
                 connectTimeout: connectTimeout,
                 maxReconnectDelay: maxReconnectDelay
             )
+            result.onDemand = onDemand
+            return result
         }
     }
 

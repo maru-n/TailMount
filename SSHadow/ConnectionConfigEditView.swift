@@ -159,8 +159,8 @@ struct ConnectionConfigEditView: View {
                         switch status {
                         case .offline(let reason):
                             switch reason {
-                            case .failed(.hostKeyChanged(let hostKey)):
-                                Button("Trust New Key…") {
+                            case .failed(.hostKeyChanged(let hostKey)), .failed(.hostKeyNotTrusted(let hostKey)):
+                                Button("Review Host Key…") {
                                     changedHostKey = hostKey
                                 }
                                 Button("Clear") {
@@ -183,7 +183,7 @@ struct ConnectionConfigEditView: View {
                                 Button("Clear") {
                                     Task { await config.clearFailure() }
                                 }
-                            case .disabled, .paused:
+                            case .disabled, .paused, .disconnected:
                                 EmptyView()
                             }
                             if config.enabled {
@@ -243,7 +243,7 @@ struct ConnectionConfigEditView: View {
                     TextField(
                         "Username",
                         text: user,
-                        prompt: Text(NSUserName())
+                        prompt: Text(settings.effectiveDefaultSSHUser)
                     )
                     .disabled(locked)
                     .accessibilityIdentifier("userField")
@@ -334,7 +334,7 @@ struct ConnectionConfigEditView: View {
                 config.submitLiveSettings(settings: settings)
             }
             .alert(
-                "Trust the New Host Key?",
+                "Trust This SSH Host Key?",
                 isPresented: Binding(
                     get: { changedHostKey != nil },
                     set: { if !$0 { changedHostKey = nil } }
@@ -348,7 +348,7 @@ struct ConnectionConfigEditView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { hostKey in
                 Text(
-                    "The server at \(config.socket) identified itself with a different key than before. This happens when the server is reinstalled or its keys are regenerated, but it can also mean someone is intercepting the connection. Only trust the new key if you expected this change.\n\nNew key fingerprint:\n\(hostKey.fingerprint)"
+                    "Verify this fingerprint for \(config.socket) with the device owner. An unexpected change can mean the connection is being intercepted. TailMount will remember the key only after you approve it.\n\nNew key fingerprint:\n\(hostKey.fingerprint)"
                 )
             }
             .fileImporter(

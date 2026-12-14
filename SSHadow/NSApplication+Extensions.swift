@@ -8,12 +8,15 @@ extension NSApplication {
     }
 
     func dismissMenuBarExtra() {
-        if #available(macOS 27.0, *) {
-            for session in statusItems.compactMap(\.expandedInterfaceSession) {
-                session.cancel()
+        // Xcode 26's SDK does not declare this API, even inside #available.
+        #if compiler(>=6.4)
+            if #available(macOS 27.0, *) {
+                for session in statusItems.compactMap(\.expandedInterfaceSession) {
+                    session.cancel()
+                }
+                return
             }
-            return
-        }
+        #endif
         guard let button = statusItems.lazy.compactMap(\.button).first else { return }
         button.performClick(button)
         button.isHighlighted = false

@@ -24,7 +24,7 @@ struct ConnectionStatusIcon: View {
                 Image(systemName: "externaldrive.badge.icloud")
                     .foregroundStyle(.green)
             }
-        case .offline(.paused):
+        case .offline(.disconnected), .offline(.paused):
             Image(systemName: "pause.circle.fill")
                 .foregroundStyle(.secondary)
         case .offline(.failed(let error)):

@@ -66,7 +66,7 @@ PROXY_PORT = 2249
 WRONG_PORT = 2250
 IMPOSTOR_PORT = 2251
 KEY = REPO / "TestKit" / "id_ed25519"
-PREDICATE = 'subsystem BEGINSWITH "com.kosolabs.SSHadow"'
+PREDICATE = 'subsystem BEGINSWITH "app.tailmount.TailMount"'
 MiB = 1024 * 1024
 # How long to wait for you to do something.
 BY_HAND = 600

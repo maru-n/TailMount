@@ -31,7 +31,7 @@ SF_DATALESS = 0x40000000
 
 REPO = Path(__file__).parent.parent
 ENABLE_TEST_COMMANDS = "-enableTestCommands"
-COMMAND_NOTIFICATION = "com.kosolabs.SSHadow.command"
+COMMAND_NOTIFICATION = "app.tailmount.TailMount.command"
 PROFILE_NAME = "Test-E2E"
 REMOTE_ROOT = Path("/tmp/sshadow")
 SERVER_PORT = 2248
@@ -39,7 +39,7 @@ LSREGISTER = (
     "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/"
     "LaunchServices.framework/Support/lsregister"
 )
-APP_EXECUTABLE = "Contents/MacOS/SSHadow"
+APP_EXECUTABLE = "Contents/MacOS/TailMount"
 EXTENSION_BUNDLE = "Contents/PlugIns/Extension.appex"
 EXTENSION_EXECUTABLE = f"{EXTENSION_BUNDLE}/Contents/MacOS/Extension"
 
@@ -71,7 +71,7 @@ def find_app() -> Path:
     for line in settings.splitlines():
         key, _, value = line.strip().partition(" = ")
         if key == "BUILT_PRODUCTS_DIR":
-            return Path(value) / "SSHadow.app"
+            return Path(value) / "TailMount.app"
     raise RuntimeError("BUILT_PRODUCTS_DIR not found in xcodebuild settings")
 
 
@@ -160,7 +160,7 @@ def restart_fileproviderd(timeout: float = 10) -> None:
 class App:
     def __init__(self, path: Path):
         if not path.is_dir():
-            raise FileNotFoundError(f"SSHadow.app not found at {path}")
+            raise FileNotFoundError(f"TailMount.app not found at {path}")
         self.path = path.resolve()
         self.executable = self.path / APP_EXECUTABLE
         self.extension = self.path / EXTENSION_EXECUTABLE

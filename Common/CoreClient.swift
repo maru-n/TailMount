@@ -219,10 +219,11 @@ extension CoreClient {
     }
 
     public func list(
-        for itemId: NSFileProviderItemIdentifier
+        for itemId: NSFileProviderItemIdentifier,
+        connectIfNeeded: Bool = true
     ) async throws(CoreError) -> [Item] {
         let response = try await perform(
-            ListRequest(itemId: itemId.rawValue)
+            ListRequest(itemId: itemId.rawValue, connectIfNeeded: connectIfNeeded)
         )
         return response.fileInfos
     }

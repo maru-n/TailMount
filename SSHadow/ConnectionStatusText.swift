@@ -9,6 +9,8 @@ struct ConnectionStatusText: View {
         case .offline(.disabled):
             Text("Disabled")
                 .foregroundStyle(.secondary)
+        case .offline(.disconnected):
+            Text("Disconnected")
         case .offline(.paused):
             Text("Paused")
                 .foregroundStyle(.secondary)

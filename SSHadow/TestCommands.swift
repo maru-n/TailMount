@@ -16,7 +16,7 @@ final class TestCommands {
         "-enableTestCommands"
     )
 
-    static let notification = Notification.Name("com.kosolabs.SSHadow.command")
+    static let notification = Notification.Name("app.tailmount.TailMount.command")
 
     init() {
         DistributedNotificationCenter.default().addObserver(
@@ -53,6 +53,9 @@ final class TestCommands {
         logger.notice("Handle \(params)")
         let command = try params.required("command")
         switch command {
+        case "register":
+            let profile = try config(for: params.required("name"))
+            try await DomainRegistry.shared.register(domain: profile.domain)
         case "enable":
             try await enable(name: params.required("name"))
         case "disable":

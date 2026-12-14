@@ -30,6 +30,9 @@ jobs:
     - name: Check MARKETING_VERSION wiring
       run: ./ci_scripts/check_config.sh
 
+    - name: Test Tailscale discovery without SSH credentials
+      run: swift test
+
     - name: Allow the runner account to log in over SSH
       run: sudo dseditgroup -o edit -a "$USER" -t user com.apple.access_ssh
 

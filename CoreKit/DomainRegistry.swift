@@ -14,6 +14,7 @@ public actor DomainRegistry {
         @Sendable (ConnectionConfig, NSFileProviderItemIdentifier) async throws
         -> Void
     typealias DomainLister = @Sendable () async -> [NSFileProviderDomain]
+    typealias DomainRegistrar = @Sendable (NSFileProviderDomain) async throws -> Void
     typealias DomainRemover = @Sendable (NSFileProviderDomain) async -> Void
     typealias DomainDeleter = @Sendable (UUID) -> Void
 
@@ -44,6 +45,7 @@ public actor DomainRegistry {
     private let transfers: Transfers<ContinuousClock>
     private let events: Events<ContinuousClock>
     private let listDomains: DomainLister
+    private let registerDomain: DomainRegistrar
     private let removeDomain: DomainRemover
     private let deleteDomain: DomainDeleter
 
@@ -62,6 +64,9 @@ public actor DomainRegistry {
         listDomains: @escaping DomainLister = {
             await NSFileProviderDomain.all()
         },
+        registerDomain: @escaping DomainRegistrar = {
+            try await NSFileProviderManager.add($0)
+        },
         removeDomain: @escaping DomainRemover = {
             await $0.remove()
         },
@@ -78,6 +83,7 @@ public actor DomainRegistry {
         self.transfers = transfers
         self.events = events
         self.listDomains = listDomains
+        self.registerDomain = registerDomain
         self.removeDomain = removeDomain
         self.deleteDomain = deleteDomainDB
     }
@@ -117,11 +123,27 @@ public actor DomainRegistry {
         return try await task.value
     }
 
+    /// A Finder location exists independently of an authenticated SSH session.
+    public func register(domain: NSFileProviderDomain) async throws {
+        try await registerDomain(domain)
+        logger.notice("Domain registered without SSH: \(domain)")
+    }
+
+    public func prepareOnDemand(
+        domain: NSFileProviderDomain,
+        configuration: @escaping @Sendable () async throws -> ConnectionConfig
+    ) async throws {
+        try await register(domain: domain)
+        await (try supervisor(for: domain)).prepareOnDemand(configuration: configuration)
+    }
+
     public func connect(config: ConnectionConfig) async throws {
+        try await register(domain: config.domain)
         try await supervisor(for: config.domain).connect(config: config)
     }
 
     public func reconnect(config: ConnectionConfig) async throws {
+        try await register(domain: config.domain)
         try await supervisor(for: config.domain).reconnect(config: config)
     }
 
@@ -149,8 +171,10 @@ public actor DomainRegistry {
         }
         if let supervisor = supervisors.removeValue(forKey: domain.id) {
             await supervisor.disable()
-            DomainDB.delete(id: domain.id)
+        } else {
+            await removeDomain(domain)
         }
+        deleteDomain(domain.id)
     }
 
     public func removeOrphanedDomains(enabledIds: Set<UUID>) async {

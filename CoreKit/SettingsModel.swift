@@ -3,6 +3,8 @@ import SwiftData
 
 @Model
 public class SettingsModel {
+    public var defaultSSHUser: String?
+    public var tailscaleCLIPath: String?
     public var ignoreFilenames: [String]?
     public var pollsAutomatically: Bool?
     public var pollIntervalSeconds: Int?
@@ -31,6 +33,11 @@ extension SettingsModel {
 // MARK: - Effective Values
 
 extension SettingsModel {
+    public var effectiveDefaultSSHUser: String {
+        let user = defaultSSHUser?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return user.flatMap { $0.isEmpty ? nil : $0 } ?? NSUserName()
+    }
+
     public var effectiveIgnoreFilenames: [String] {
         ignoreFilenames ?? Self.defaultIgnoreFilenames
     }

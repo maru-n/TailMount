@@ -92,7 +92,7 @@ package actor Session {
                 transfers: transfers,
                 events: events
             )
-            await session.removeStaleUploads()
+            if !config.onDemand { await session.removeStaleUploads() }
             return session
         }
     }
@@ -151,6 +151,7 @@ extension Session {
     }
 
     func start() async {
+        guard !config.onDemand else { return }
         await refreshMaterialized()
         await ignoreRulesChangedHandler()
         guard pollTask == nil else { return }
@@ -199,6 +200,7 @@ extension Session {
 
 extension Session {
     func update(from config: ConnectionConfig) async {
+        guard !self.config.onDemand else { return }
         updatePoll(config.poll)
         await updateIgnoreFilenames(config.ignoreFilenames)
     }
@@ -263,6 +265,13 @@ extension Session {
 
         if try await !db.isEnumerated(itemId) {
             try await enumerate(itemId: itemId)
+        } else if config.onDemand {
+            // Refresh only the folder being requested; never walk its descendants.
+            let (updates, _) = try await reconcile(folder: db.item(for: itemId))
+            if !updates.isEmpty {
+                record(updates)
+                await changesDetectedHandler()
+            }
         }
         return try await db.children(of: itemId)
     }
@@ -281,6 +290,10 @@ extension Session {
 // MARK: - Change Tracking
 
 extension Session {
+    func resumeAnchor(_ previous: UInt64) {
+        anchor = previous
+    }
+
     func setWatched(_ itemIds: Set<NSFileProviderItemIdentifier>) async {
         let itemIds = itemIds.subtracting([.workingSet, .trashContainer])
         guard itemIds != watched else { return }
@@ -799,7 +812,11 @@ extension Session {
                 recording: "Move \(from) to \(to)"
             ) {
                 try await creatingTrash(in: newParentId) {
-                    try await sftp.move(from: oldPath, to: newPath)
+                    if config.onDemand {
+                        try await sftp.moveWithoutReplacing(from: oldPath, to: newPath)
+                    } else {
+                        try await sftp.move(from: oldPath, to: newPath)
+                    }
                 }
             }
             try await refresh(newParentId)
@@ -922,6 +939,9 @@ extension Session {
             try await sftp.attributesIfExists(at: conflictPath) != nil
         }
         guard exists else { return }
+
+        // Preserve both the remote original and the local pending edit.
+        if config.onDemand { throw CoreError.cannotSynchronize }
 
         let trashName = try await freeTrashName(for: name)
         let trashPath = try await path(for: trashName, in: .trashContainer)
@@ -1270,11 +1290,14 @@ extension Session {
         ) {
             let kind = manifest.root.kind
             let staged = stagingName()
+            let stagedPath = config.onDemand
+                ? try await path(for: ".tailmount-upload-\(staged)", in: parentId)
+                : stagingPath(staged)
             let writeStaged = {
                 try await self.write(
                     manifest,
                     from: url,
-                    to: self.stagingPath(staged),
+                    to: stagedPath,
                     chunkSize: chunkSize,
                     estimator: estimator,
                     progress: progress
@@ -1284,6 +1307,7 @@ extension Session {
                 do {
                     try await writeStaged()
                 } catch SSHError.sftp(.noSuchFile, _) {
+                    guard !config.onDemand else { throw CoreError.itemNotFound }
                     logger.info("Uploads folder doesn't exist, creating")
                     await removeStaged(staged, kind: kind)
                     try await sftp.createDirectoryRecursively(at: stagingPath)
@@ -1305,13 +1329,14 @@ extension Session {
                 try await creatingTrash(in: parentId) {
                     try await install(
                         staged,
+                        source: stagedPath,
                         at: target,
                         kind: kind,
                         replacing: baseRevision != nil
                     )
                 }
             } catch {
-                await removeStaged(staged, kind: kind)
+                await removeStaged(staged, kind: kind, path: stagedPath)
                 switch coreError(from: error, itemId: parentId) {
                 case CoreError.userCancelled, CoreError.serverUnreachable,
                     CoreError.filenameCollision:
@@ -1334,25 +1359,29 @@ extension Session {
 
     private func install(
         _ staged: String,
+        source: String,
         at target: String,
         kind: Manifest.Entry.Kind,
         replacing: Bool
     ) async throws {
         guard replacing else {
             try await sftp.moveWithoutReplacing(
-                from: stagingPath(staged),
+                from: source,
                 to: target
             )
             return
         }
         guard kind == .folder, try await sftp.isDirectory(at: target) else {
-            try await sftp.move(from: stagingPath(staged), to: target)
+            try await sftp.move(from: source, to: target)
             return
         }
+        // SFTP cannot replace a nonempty package atomically. Keep the original
+        // and let File Provider retain the pending local edit for resolution.
+        guard !config.onDemand else { throw CoreError.cannotSynchronize }
         let old = stagingName()
         try await sftp.move(from: target, to: stagingPath(old))
         do {
-            try await sftp.move(from: stagingPath(staged), to: target)
+            try await sftp.move(from: source, to: target)
         } catch {
             try? await sftp.move(from: stagingPath(old), to: target)
             throw error
@@ -1583,9 +1612,10 @@ extension Session {
 
     private func removeStaged(
         _ name: String,
-        kind: Manifest.Entry.Kind
+        kind: Manifest.Entry.Kind,
+        path explicitPath: String? = nil
     ) async {
-        let path = stagingPath(name)
+        let path = explicitPath ?? stagingPath(name)
         do {
             if kind == .folder {
                 try await sftp.removeDirectoryRecursively(at: path)
@@ -1906,6 +1936,9 @@ extension Session {
         in parentId: NSFileProviderItemIdentifier,
         _ work: () async throws -> T
     ) async throws -> T {
+        if config.onDemand, parentId == .trashContainer {
+            throw CoreError.featureUnsupported
+        }
         do {
             return try await work()
         } catch SSHError.sftp(.noSuchFile, _)

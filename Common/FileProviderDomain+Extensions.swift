@@ -53,7 +53,10 @@ extension NSFileProviderDomain {
 
     public func remove() async {
         do {
-            try await NSFileProviderManager.remove(self)
+            let preserved = try await NSFileProviderManager.remove(self, mode: .preserveDirtyUserData)
+            if let preserved {
+                logger.notice("Unuploaded files preserved at: \(preserved.path)")
+            }
             logger.notice("Domain removed: \(self)")
         } catch {
             logger.error("Failed to remove domain \(self): \(error)")
@@ -96,6 +99,9 @@ extension NSFileProviderDomain {
             do {
                 try await manager.signalErrorResolved(
                     NSFileProviderError(.serverUnreachable)
+                )
+                try await manager.signalErrorResolved(
+                    NSFileProviderError(.notAuthenticated)
                 )
                 logger.info("Retrying unreachable items: \(self)")
             } catch {

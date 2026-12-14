@@ -44,7 +44,7 @@ extension URL {
         directoryHint: .isDirectory
     )
 
-    // .../SSHadow.app/Contents/PlugIns/Extension.appex
+    // .../TailMount.app/Contents/PlugIns/Extension.appex
     var containingApp: URL {
         deletingLastPathComponent()
             .deletingLastPathComponent()

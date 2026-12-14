@@ -15,7 +15,9 @@ struct RichMenuMainView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            RichMenuHeading(title: "Connections")
+            Text(TailscaleCoordinator.shared.status)
+                .font(.caption).foregroundStyle(.secondary).padding(8)
+            RichMenuHeading(title: "Devices")
 
             if configs.isEmpty {
                 VStack(spacing: 8) {
@@ -41,6 +43,19 @@ struct RichMenuMainView: View {
             }
 
             Divider().padding(.vertical, 4)
+
+            RichMenuButton {
+                Task { await TailscaleCoordinator.shared.refresh() }
+            } label: {
+                RichMenuLabel("Refresh Devices", systemImage: "arrow.clockwise")
+            }
+            .disabled(TailscaleCoordinator.shared.refreshing)
+
+            RichMenuButton {
+                Task { await TailscaleCoordinator.shared.disconnectAll() }
+            } label: {
+                RichMenuLabel("Disconnect All", systemImage: "network.slash")
+            }
 
             if !transfers.value.isEmpty {
                 RichMenuHeading(title: "Transfers")
@@ -81,7 +96,7 @@ struct RichMenuMainView: View {
             RichMenuButton {
                 openWindow.inFront(id: "about")
             } label: {
-                RichMenuLabel("About SSHadow", systemImage: "info.circle")
+                RichMenuLabel("About TailMount", systemImage: "info.circle")
             }
 
             Divider().padding(.vertical, 4)
@@ -90,7 +105,7 @@ struct RichMenuMainView: View {
                 NSApplication.shared.terminate(nil)
             } label: {
                 RichMenuLabel(
-                    "Quit SSHadow",
+                    "Quit TailMount",
                     systemImage: "power",
                     shortcut: .init("q", modifiers: .command)
                 )

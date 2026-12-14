@@ -503,7 +503,8 @@ public class Extension: NSObject, NSFileProviderReplicatedExtension,
         )
         return Enumerator(
             client: client,
-            itemIdentifier: containerItemIdentifier
+            itemIdentifier: containerItemIdentifier,
+            connectIfNeeded: request.isFileViewerRequest
         )
     }
 

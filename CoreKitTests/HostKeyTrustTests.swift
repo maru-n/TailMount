@@ -101,16 +101,17 @@ struct HostKeyTrustTests {
         #expect(config.hostKey == unrelatedHostKey)
     }
 
-    @Test func resolveHostKeyTrustsTheServersKey() async throws {
+    @Test func resolveHostKeyRequiresExplicitTrust() async throws {
         let sandbox = TestSandbox()
         let model = ConnectionConfigModel(host: sandbox.host, port: sandbox.port)
 
-        try await withConnectRetries {
-            () async throws(ConnectionError) in
-            try await model.resolveHostKey()
+        await #expect(throws: ConnectionError.hostKeyNotTrusted(try sandbox.serverHostKey)) {
+            try await withConnectRetries { () async throws(ConnectionError) in
+                try await model.resolveHostKey()
+            }
         }
 
-        #expect(model.effectiveHostKey == (try sandbox.serverHostKey))
+        #expect(model.effectiveHostKey == nil)
     }
 
     @Test func resolveHostKeyForRefusedPortTrustsNothing() async throws {
@@ -147,7 +148,7 @@ struct HostKeyCheckCancellationTests {
             port: silent.port,
             authMethod: .none
         )
-        let enabling = Task { await model.enable() }
+        let checking = Task { try await model.resolveHostKey() }
         await expect(eventually: {
             Connections.shared.status(for: model.id) == .connecting
         })
@@ -155,7 +156,9 @@ struct HostKeyCheckCancellationTests {
         await model.disable()
 
         let start = ContinuousClock.now
-        await enabling.value
+        await #expect(throws: ConnectionError.cancelled) {
+            try await checking.value
+        }
         #expect(ContinuousClock.now - start < .seconds(5))
         #expect(Connections.shared.status(for: model.id) == .offline(.disabled))
         #expect(!model.enabled)

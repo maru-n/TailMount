@@ -42,7 +42,13 @@ struct PackageExtensionsTests {
 
     // Fails if Apple changes the list. Update `packageExtensions`
     // in PackageExtensions.swift
-    @Test func matchesSystemAllowlist() throws {
+    @Test(
+        .enabled(
+            if: FileManager.default.fileExists(atPath: systemConfig.path),
+            "This macOS version does not expose the File Provider allowlist fixture"
+        )
+    )
+    func matchesSystemAllowlist() throws {
         let system = try Self.systemPackageExtensions()
         let added = system.subtracting(packageExtensions).sorted()
         let removed = packageExtensions.subtracting(system).sorted()

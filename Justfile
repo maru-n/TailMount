@@ -1,4 +1,12 @@
 set dotenv-load
+export DEVELOPER_DIR := env_var_or_default("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
+
+test-discovery:
+    swift test
+
+[positional-arguments]
+discover *ARGS:
+    swift run tailmount-discover "$@"
 
 start-test-server:
     ./ci_scripts/start_test_server.sh
@@ -7,7 +15,7 @@ stop-test-server:
     ./ci_scripts/stop_test_server.sh
 
 test: start-test-server
-    xcodebuild test -scheme SSHadow -testPlan UnitTests -destination 'platform=macOS'
+    xcodebuild test -scheme SSHadow -testPlan UnitTests -destination 'platform=macOS' CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_ENTITLEMENTS="" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
 build:
     xcodebuild build -scheme SSHadow -configuration Debug -destination 'platform=macOS' -quiet
@@ -17,8 +25,8 @@ debug: build
     set -euo pipefail
     products=$(xcodebuild -showBuildSettings -scheme SSHadow -configuration Debug 2>/dev/null \
         | awk -F' = ' '$1 ~ /^ *BUILT_PRODUCTS_DIR$/ {print $2}')
-    app="$products/SSHadow.app"
-    executable="$app/Contents/MacOS/SSHadow"
+    app="$products/TailMount.app"
+    executable="$app/Contents/MacOS/TailMount"
     if pkill -f "^$executable"; then
         while pgrep -f "^$executable" > /dev/null; do sleep 0.1; done
     fi
@@ -39,9 +47,9 @@ e2e *ARGS: build start-test-server
 manual: build start-test-server
     uv run --directory e2e python manual.py
 
-log: (_log-stream 'subsystem beginswith "com.kosolabs.SSHadow"')
+log: (_log-stream 'subsystem beginswith "app.tailmount.TailMount"')
 
-full-log: (_log-stream 'subsystem == "com.apple.FileProvider" OR subsystem beginswith "com.kosolabs.SSHadow"')
+full-log: (_log-stream 'subsystem == "com.apple.FileProvider" OR subsystem beginswith "app.tailmount.TailMount"')
 
 _log-stream $PREDICATE:
     #!/bin/bash
@@ -64,13 +72,13 @@ registered:
     done
 
     echo "PlugInKit:"
-    pluginkit -mAv -i com.kosolabs.SSHadow.Extension \
+    pluginkit -mAv -i app.tailmount.TailMount.Extension \
         | awk -F'\t' 'NF >= 4 {print "  " $4 " (" $3 ")"}'
 
 unregister:
     #!/bin/bash
-    pkill -f 'SSHadow.app/Contents/MacOS/SSHadow' || true
-    pkill -f 'SSHadow.app/Contents/PlugIns/Extension.appex/Contents/MacOS/Extension' || true
+    pkill -f 'TailMount.app/Contents/MacOS/TailMount' || true
+    pkill -f 'TailMount.app/Contents/PlugIns/Extension.appex/Contents/MacOS/Extension' || true
 
     {{just_executable()}} _registered-apps | while IFS= read -r app; do
         pluginkit -r "$app/Contents/PlugIns/Extension.appex" 2>/dev/null || true
@@ -80,7 +88,7 @@ unregister:
 
 _registered-apps:
     @{{lsregister}} -dump \
-        | awk -F'path: *' '/^[[:space:]]*path:/{p=$2; sub(/ \([0-9a-fx]+\)$/,"",p); if (p ~ /\/SSHadow\.app$/) print p}' \
+        | awk -F'path: *' '/^[[:space:]]*path:/{p=$2; sub(/ \([0-9a-fx]+\)$/,"",p); if (p ~ /\/TailMount\.app$/) print p}' \
         | sort -u
 
 dmg:

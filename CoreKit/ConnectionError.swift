@@ -11,6 +11,7 @@ public enum ConnectionError: Message, Error {
     case invalidPrivateKey
     case authenticationFailed
     case hostKeyChanged(SSHHostKey)
+    case hostKeyNotTrusted(SSHHostKey)
     case remotePathNotFound
     case remotePathNotDirectory
     case cancelled
@@ -71,7 +72,7 @@ public enum ConnectionError: Message, Error {
         case .unknownHost, .connectionRefused, .connectionTimedOut,
             .hostUnreachable, .connectionLost, .cancelled, .unknown:
             true
-        case .invalidPrivateKey, .authenticationFailed, .hostKeyChanged,
+        case .invalidPrivateKey, .authenticationFailed, .hostKeyChanged, .hostKeyNotTrusted,
             .remotePathNotFound, .remotePathNotDirectory:
             false
         }
@@ -79,6 +80,8 @@ public enum ConnectionError: Message, Error {
 
     public var detail: String {
         switch self {
+        case .hostKeyNotTrusted(let hostKey):
+            "Review the server's host key before connecting: \(hostKey.fingerprint)"
         case .hostKeyChanged(let hostKey):
             "Host key changed; the server now presents \(hostKey.fingerprint)"
         default:
@@ -96,6 +99,7 @@ public enum ConnectionError: Message, Error {
         case .invalidPrivateKey: "Invalid private key"
         case .authenticationFailed: "Authentication failed"
         case .hostKeyChanged: "Host key changed"
+        case .hostKeyNotTrusted: "Host key confirmation required"
         case .remotePathNotFound: "Remote path does not exist"
         case .remotePathNotDirectory: "Remote path is not a directory"
         case .cancelled: "Cancelled"

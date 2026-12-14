@@ -42,14 +42,14 @@ jobs:
       run: ./ci_scripts/dmg.sh --app-only
 
     - name: Install the app under test
-      run: mv build/SSHadow.app /Applications/
+      run: mv build/TailMount.app /Applications/
 
     - name: Install uv
       uses: astral-sh/setup-uv@v10.4.0
 
     - name: Run e2e tests
       env:
-        SSHADOW_APP: /Applications/SSHadow.app
+        SSHADOW_APP: /Applications/TailMount.app
       run: uv run --directory e2e pytest -v
 
     - name: Collect logs
@@ -58,9 +58,9 @@ jobs:
         mkdir -p logs
         cp "/tmp/ssh-test-server-$USER/sshd.log" logs/ || true
         ps -axo pid,ppid,lstart,command >logs/ps.txt 2>&1 || true
-        pluginkit -mAvvv -i com.kosolabs.SSHadow.Extension >logs/pluginkit.txt 2>&1 || true
+        pluginkit -mAvvv -i app.tailmount.TailMount.Extension >logs/pluginkit.txt 2>&1 || true
         log show --last 30m --style syslog \
-          --predicate 'subsystem BEGINSWITH "com.kosolabs.SSHadow" OR subsystem == "com.apple.FileProvider" OR process == "syspolicyd" OR process == "runningboardd" OR subsystem BEGINSWITH "com.apple.extensionkit" OR process == "lsd" OR process == "pkd"' \
+          --predicate 'subsystem BEGINSWITH "app.tailmount.TailMount" OR subsystem == "com.apple.FileProvider" OR process == "syspolicyd" OR process == "runningboardd" OR subsystem BEGINSWITH "com.apple.extensionkit" OR process == "lsd" OR process == "pkd"' \
           >logs/system.log || true
 
     - name: Upload logs

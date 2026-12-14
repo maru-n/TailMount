@@ -16,7 +16,7 @@ struct ConnectionStatusAction {
             title = "Pause Connection"
             systemImage = "pause.circle.fill"
             perform = config.pause
-        case .offline(.paused), .offline(.failed), .offline(.xpcUnreachable):
+        case .offline(.disconnected), .offline(.paused), .offline(.failed), .offline(.xpcUnreachable):
             title = "Resume Connection"
             systemImage = "play.circle.fill"
             perform = config.enable

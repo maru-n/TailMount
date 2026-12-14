@@ -1,47 +1,59 @@
-# SSHadow
+# TailMount
 
-A macOS menu bar app that mounts remote directories over SSH in Finder.
+Tailscale上のSSH/SFTPデバイスをFinderからオンデマンドで利用するmacOSアプリ。仕様は[SPEC.md](SPEC.md)。
 
-![SSHadow connections in Finder's sidebar, with the menu bar menu showing a download in progress and the event log](screenshot.png)
+2026-12-14: Xcode 26.6で署名付きアプリとFinder拡張のビルド・起動を確認。Tailscale端末の自動登録とオンデマンド接続を有効にした。実機では12台の自動登録と、検証用SSHサーバーへのFinder経由の読み書きを確認している。
 
-SSHadow uses the File Provider framework, so each connection shows up as a location in Finder's sidebar. Files are listed and downloaded on demand rather than synced up front, and edits are uploaded back to the server.
+SSHadow v1.7.0をベースに、既存のSwiftUI・File Provider・SwiftRussh・Keychain・転送処理とテストを引き継いでいる。フォーク元とcommitは[UPSTREAM.md](UPSTREAM.md)、実装状況と実機検証の手順は[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)を参照。
 
-## Install
+## 現在の実装
 
-SSHadow is available on the [Mac App Store](https://apps.apple.com/app/sshadow/id6758317010).
+- 起動時と60秒ごとのTailscale検出。最大8並列・各2秒のTCP確認だけを行い、検出時にはSSH認証しない。
+- 安定したデバイスIDとプロファイルUUIDを保存し、候補をFinderへ自動登録する。オフラインやCLIエラーで登録を削除しない。
+- Finderの閲覧・ファイル要求でSSH接続。同時要求は1接続を共有し、転送中は維持、5分間の未使用で切断する。Finderの場所は残る。
+- 初回ホスト鍵を明示確認。SSHユーザー名・認証方式は端末別に設定でき、既存のKeychainを使う。
+- 定期走査を停止し、要求されたフォルダだけを更新する。競合ファイルを自動移動せず、未転送のローカル編集を保持する。
+- `.sshadow/trash`・`.sshadow/uploads`は作成しない。明示的なアップロードでは同じ親フォルダに一時ファイルを作り、完了・失敗時に片付ける。
+- メニューにTailscale状態・端末一覧・再検出・全切断・設定を用意。設定にデフォルトSSHユーザー名・CLIパス・ログイン時起動を用意する。
 
-## Features
+実機でのTailscale SSH認証、未転送データ確認後のTailnet削除端末の自動解除、SSH config / agent再利用は未検証または未実装。削除端末はデータ保護のため登録を保持する。詳細は[実装状況](docs/IMPLEMENTATION.md)を参照。
 
-- Multiple connections, each mapping a remote path on an SSH server to a Finder location.
-- Password, private key (with optional passphrase), and Tailscale SSH authentication.
-- Credentials stored in the macOS Keychain.
-- Server host keys are trusted on first connect, and a changed key blocks the connection until you review it.
-- Automatic reconnects with exponential backoff when a connection drops.
-- Connections can be paused and resumed without removing them from Finder.
-- Browse remote tree without pulling all of it.
-- Stream file contents with read-ahead caching for sequential reads.
-- Downloaded files can be removed to free up local space while staying listed in Finder.
-- Edits are uploaded back to the server.
-- When a file changes on both sides, your Mac's copy wins and the server's copy is moved to `.sshadow/trash` on the server.
-- Periodic polling picks up remote changes so Finder stays in sync with the server, on a schedule you can set globally or per connection.
-- Ignore files (`.sshadowignore` by default, configurable per connection) keep matching items from being uploaded or downloaded.
-- Fast uploads and downloads, with a transfer progress summary in the menu bar.
-- An event log of every remote change and conflict, kept across relaunches, with search and filters.
-- Optional Open at Login.
+## このMacで使う
 
-## Architecture
+`~/Applications/TailMount.app`を起動し、Finderの「場所」またはメニューの端末名から開く。初回アクセス時は端末のホスト鍵を確認し、必要に応じてユーザー名と認証方式を設定する。Tailscale SSHを使わない端末ではPrivate KeyまたはPasswordを選ぶ。
 
-- Built on our own SSH client, [SwiftRussh](https://github.com/kosolabs/swift-russh), a Swift wrapper around the Rust [russh](https://github.com/Eugeny/russh) library, for much faster uploads and downloads than other pure Swift SSH implementations.
-- Runs inside the macOS App Sandbox, with the following entitlements:
-  - Outgoing network access to reach SSH servers.
-  - Shared app group between the app and its File Provider extension
-  - Security-scoped bookmarks for accessing user-selected files (like private keys) outside the sandbox.
+現在はPersonal Teamの開発署名。provisioning profileの期限は2026-12-21 17:25 JSTで、期限後はXcodeで再ビルド・再インストールが必要になる。
 
-## Requirements
+## 検出処理のテスト・動作確認
 
-- macOS 15.0 or later
-- An SSH server with SFTP enabled
+macOS 15以上、Swift 6.0以上のCommand Line Toolsで実行できる。外部Swift packageへの依存、署名、SSH認証情報は不要。
+
+```sh
+swift test
+swift run tailmount-discover
+swift run tailmount-discover --probe
+swift run tailmount-discover --cli /Applications/Tailscale.app/Contents/MacOS/Tailscale
+```
+
+`tailmount-discover`は件数と状態だけを表示する。`--probe`を指定した場合のみTCP確認を行う。Finder登録・プロファイル保存・リモートファイル操作は行わない。
+
+## アプリのビルド
+
+完全なXcodeと、自分のApple Development teamによるApp Group / File Providerの署名設定が必要。Xcode projectとschemeの名前は、upstreamとの差分を抑えるため`SSHadow`を維持している。生成されるアプリは`TailMount.app`。
+
+```sh
+open SSHadow.xcodeproj
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+  xcodebuild build -project SSHadow.xcodeproj -scheme SSHadow -configuration Debug \
+  -destination 'platform=macOS' DEVELOPMENT_TEAM=YOUR_TEAM_ID
+```
+
+`Config.local.xcconfig`に`TAILMOUNT_DEVELOPMENT_TEAM = YOUR_TEAM_ID`を保存すると、プロジェクト全体に適用される。このファイルはGit管理対象外。Finder検証では生成されたアプリを`~/Applications/TailMount.app`へコピーして起動する。一時ビルドフォルダからの起動ではFile Providerが拡張を認識しなかった。
+
+元の開発チームIDは取り除いた。App Store配布・自動リリースの設定は移行対象外で、upstreamのworkflowと公開用スクリプトには未調整部分がある。
+
+`just`の各recipeも上記のXcodeを使用する。別のXcodeを使う場合は`DEVELOPER_DIR`を指定する。システム全体の`xcode-select`設定を変える必要はない。
 
 ## License
 
-See [LICENSE](LICENSE).
+MIT。[LICENSE](LICENSE)のupstreamの著作権表示を維持する。[SSHadowのREADME](docs/UPSTREAM-README.md)も保存している。

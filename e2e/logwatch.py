@@ -10,8 +10,8 @@ from typing import Any
 Event = dict[str, Any]
 Matcher = Callable[[Event], bool]
 
-APP = "com.kosolabs.SSHadow"
-EXTENSION = "com.kosolabs.SSHadow.Extension"
+APP = "app.tailmount.TailMount"
+EXTENSION = "app.tailmount.TailMount.Extension"
 
 
 def msg(

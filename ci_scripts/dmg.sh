@@ -7,7 +7,7 @@ set -euo pipefail
 # are kept in build/ for debugging. Runs locally via `just dmg` or in GitHub
 # Actions.
 #
-# With --app-only, stops after exporting build/SSHadow.app (used by the e2e
+# With --app-only, stops after exporting build/TailMount.app (used by the e2e
 # tests).
 #
 # Requires a "Developer ID Application" certificate + private key in the
@@ -21,8 +21,8 @@ set -euo pipefail
 
 cd "${0:a:h}/.."
 
-APP_NAME="SSHadow"
-TEAM_ID="A5S59GAS97"
+APP_NAME="TailMount"
+TEAM_ID="${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your Apple team ID}"
 
 if [[ -z "${BUILD_NUMBER:-}" ]]; then
   git fetch --unshallow 2>/dev/null || true
@@ -55,10 +55,10 @@ cat >build/ExportOptions.plist <<EOF
     <string>Developer ID Application</string>
     <key>provisioningProfiles</key>
     <dict>
-        <key>com.kosolabs.SSHadow</key>
-        <string>SSHadow Developer ID</string>
-        <key>com.kosolabs.SSHadow.Extension</key>
-        <string>SSHadow Extension Developer ID</string>
+        <key>app.tailmount.TailMount</key>
+        <string>TailMount Developer ID</string>
+        <key>app.tailmount.TailMount.Extension</key>
+        <string>TailMount Extension Developer ID</string>
     </dict>
 </dict>
 </plist>
@@ -66,14 +66,14 @@ EOF
 
 echo "Archiving ${APP_NAME} (build ${BUILD_NUMBER})..."
 xcodebuild archive \
-  -scheme "$APP_NAME" \
+  -scheme SSHadow \
   -destination 'generic/platform=macOS' \
   -archivePath "$ARCHIVE_PATH" \
   -allowProvisioningUpdates \
   -authenticationKeyPath "$API_KEY_PATH" \
   -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
   -authenticationKeyIssuerID "$APP_STORE_CONNECT_API_ISSUER_ID" \
-  CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM="$TEAM_ID"
 
 echo "Exporting Developer ID build of ${APP_NAME}..."
 xcodebuild -exportArchive \

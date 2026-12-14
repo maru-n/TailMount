@@ -3,6 +3,7 @@ import Foundation
 import SwiftRussh
 
 public enum OfflineReason: Equatable, Sendable {
+    case disconnected
     case disabled
     case paused
     case failed(ConnectionError)
@@ -10,11 +11,13 @@ public enum OfflineReason: Equatable, Sendable {
 
     public var text: String {
         switch self {
+        case .disconnected:
+            "Open this device in Finder to connect."
         case .disabled:
             "The connection is disconnecting."
         case .paused:
             "The connection is paused. Resume it from the SSHadow menu."
-        case .failed(.hostKeyChanged):
+        case .failed(.hostKeyChanged), .failed(.hostKeyNotTrusted):
             "The server's host key changed. Open SSHadow to review it."
         case .failed:
             "The server is unreachable. Check your network connection."

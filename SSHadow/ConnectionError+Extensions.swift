@@ -5,7 +5,7 @@ extension ConnectionError {
         switch self {
         case .invalidPrivateKey, .authenticationFailed:
             "lock.circle"
-        case .hostKeyChanged:
+        case .hostKeyChanged, .hostKeyNotTrusted:
             "exclamationmark.shield"
         case .unknownHost, .connectionRefused, .connectionTimedOut,
             .hostUnreachable, .connectionLost:

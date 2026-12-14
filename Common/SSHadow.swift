@@ -6,8 +6,8 @@ private func value(for key: String, fallback: String = "-") -> String {
 
 public enum SSHadow {
     public static let bundleId =
-        Bundle.main.bundleIdentifier ?? "com.kosolabs.SSHadow"
-    public static let appGroup = "group.com.kosolabs.SSHadow"
+        Bundle.main.bundleIdentifier ?? "app.tailmount.TailMount"
+    public static let appGroup = "group.app.tailmount.TailMount"
     public static let extensionServiceName = NSFileProviderServiceName(
         "\(appGroup).Extension"
     )

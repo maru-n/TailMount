@@ -28,13 +28,13 @@ from sshadow import (
     wait_for_removal,
 )
 
-PREDICATE = 'subsystem BEGINSWITH "com.kosolabs.SSHadow"'
+PREDICATE = 'subsystem BEGINSWITH "app.tailmount.TailMount"'
 LOG_DIR = REPO / "logs"
 TEST_KEY = REPO / "TestKit" / "id_ed25519"
 APPROVAL_PROFILE_NAME = "Test-E2E-Approval"
 DOMAINS_PLIST = (
     Path.home()
-    / "Library/Application Support/FileProvider/com.kosolabs.SSHadow.Extension/Domains.plist"
+    / "Library/Application Support/FileProvider/app.tailmount.TailMount.Extension/Domains.plist"
 )
 DEFAULT_DOMAIN = "NSFileProviderDomainDefaultIdentifier"
 IMPOSTOR_PORT = 2252

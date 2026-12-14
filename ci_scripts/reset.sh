@@ -1,24 +1,26 @@
 #!/bin/bash
 #
-# Full local reset. Run this to get a machine back to a "never had SSHadow installed" 
+# Full local reset. Run this to get a machine back to a "never had TailMount installed"
 # state for testing.
 
 set -uo pipefail
 
-BUNDLE=com.kosolabs.SSHadow
+BUNDLE=app.tailmount.TailMount
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Support/lsregister
 
-echo "==> 1. Quit running SSHadow app + extension"
-pkill -f 'SSHadow.app/Contents/MacOS/SSHadow'          2>/dev/null || true
-pkill -f 'Extension.appex/Contents/MacOS/Extension'    2>/dev/null || true
+echo "==> 1. Quit running TailMount app + extension"
+pkill -f 'TailMount.app/Contents/MacOS/TailMount'          2>/dev/null || true
+pkill -f 'TailMount.app/Contents/PlugIns/Extension.appex/Contents/MacOS/Extension' 2>/dev/null || true
 
-echo "==> 2. Delete regenerable on-disk copies (build artifacts + Trash copy)"
-rm -rf ~/Developer/sshadow/build
-rm -rf ~/Library/Developer/Xcode/DerivedData/SSHadow*
+echo "==> 2. Delete this checkout's build artifacts"
+TAILMOUNT_REPO="$(cd -- "$(dirname -- "$0")/.." && pwd)"
+rm -rf "$TAILMOUNT_REPO/build"
+# The scheme is still SSHadow; do not delete matching global DerivedData because
+# it can also belong to a separately installed upstream checkout.
 
-echo "==> 3. Unregister every SSHadow copy from LaunchServices"
+echo "==> 3. Unregister every TailMount copy from LaunchServices"
 $LSREGISTER -dump \
-    | awk -F'path: *' '/^[[:space:]]*path:.*SSHadow\.app/{p=$2; sub(/ \([0-9a-fx]+\)$/,"",p); print p}' \
+    | awk -F'path: *' '/^[[:space:]]*path:.*TailMount\.app/{p=$2; sub(/ \([0-9a-fx]+\)$/,"",p); print p}' \
     | sort -u \
     | while IFS= read -r app; do
         [ -n "$app" ] || continue
@@ -37,9 +39,6 @@ rm -rf ~/Library/Group\ Containers/group.${BUNDLE}*
 rm -rf ~/Library/Application\ Scripts/${BUNDLE}*
 rm -rf ~/Library/Application\ Scripts/group.${BUNDLE}*
 rm -rf ~/Library/Application\ Support/FileProvider/${BUNDLE}*
-rm -rf ~/Library/Logs/DiagnosticReports/SSHadow*
+rm -rf ~/Library/Logs/DiagnosticReports/TailMount*
 
-echo "==> 7. Restart FileProvider + LaunchServices daemons so orphaned domains drop"
-killall fileproviderd          2>/dev/null || true
-killall lsd                    2>/dev/null || true
-killall CoreServicesUIAgent    2>/dev/null || true
+echo "==> Reset complete. Shared system daemons and other File Provider apps were left running."

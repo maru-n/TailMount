@@ -35,6 +35,7 @@ public class ConnectionConfigModel: CustomStringConvertible {
     public var bookmark: Data?
     public var ignoreFilenames: [String]?
     public var hostKey: String?
+    public var tailscaleDeviceID: String?
 
     public init(
         id: UUID = UUID(),
@@ -95,7 +96,11 @@ public class ConnectionConfigModel: CustomStringConvertible {
     }
 
     public var effectiveUser: String {
-        user ?? NSUserName()
+        user ?? (try? globalSettings().effectiveDefaultSSHUser) ?? NSUserName()
+    }
+
+    public func effectiveUser(settings: SettingsModel) -> String {
+        user ?? settings.effectiveDefaultSSHUser
     }
 
     public var effectivePath: String {
@@ -122,7 +127,9 @@ public class ConnectionConfigModel: CustomStringConvertible {
     }
 
     public var domain: NSFileProviderDomain {
-        NSFileProviderDomain(id: id, displayName: displayName)
+        let domain = NSFileProviderDomain(id: id, displayName: displayName)
+        domain.supportsSyncingTrash = false
+        return domain
     }
 
     // MARK: - Enable / Disable
@@ -137,19 +144,12 @@ public class ConnectionConfigModel: CustomStringConvertible {
 
     public func enable() async {
         do {
-            let settings = try globalSettings()
-            try validate(settings: settings)
-            if effectiveHostKey == nil {
-                try await resolveHostKey()
-            }
-            do {
-                let config = try ConnectionConfig(from: self, settings: settings)
-                try await DomainRegistry.shared.connect(config: config)
-            } catch {
-                await Connections.shared.endHostKeyCheck(id: id)
-                throw error
-            }
+            save()
             await Connections.shared.endHostKeyCheck(id: id)
+            let id = id
+            try await DomainRegistry.shared.prepareOnDemand(domain: domain) {
+                try await AppDB.shared.configurationForDemand(id: id)
+            }
             self.enabled = true
             save()
             logger.notice("Profile enabled: \(self)")
@@ -159,19 +159,7 @@ public class ConnectionConfigModel: CustomStringConvertible {
     }
 
     public func reconnectOnLaunch() async {
-        guard effectiveHostKey != nil else {
-            await enable()
-            return
-        }
-        do {
-            let config = try ConnectionConfig(
-                from: self,
-                settings: globalSettings()
-            )
-            try await DomainRegistry.shared.reconnect(config: config)
-        } catch {
-            logger.error("Failed to reconnect \(self): \(error)")
-        }
+        await enable()
     }
 
     public func disable() async {
@@ -307,14 +295,13 @@ public class ConnectionConfigModel: CustomStringConvertible {
     }
 
     func resolveHostKey() async throws(ConnectionError) {
-        let socket = socket
         do {
-            let key = try await Connections.shared.checkHostKey(id: id) {
+            _ = try await Connections.shared.checkHostKey(id: id) {
                 [host, port = effectivePort]
                 () async throws(ConnectionError) in
-                try await SSHClient.serverHostKey(host: host, port: port)
+                let key = try await SSHClient.serverHostKey(host: host, port: port)
+                throw .hostKeyNotTrusted(key)
             }
-            trust(key, for: socket)
         } catch .cancelled {
             throw .cancelled
         } catch {
@@ -484,7 +471,7 @@ extension ConnectionConfig {
             name: profile.displayName,
             host: profile.host,
             port: profile.effectivePort,
-            user: profile.effectiveUser,
+            user: profile.effectiveUser(settings: settings),
             path: profile.effectivePath,
             authMethod: authMethod,
             ignoreFilenames: profile.effectiveIgnoreFilenames(settings: settings),

@@ -6,14 +6,17 @@ private let logger = Logger(category: "Enumerator")
 public class Enumerator: NSObject, NSFileProviderEnumerator {
     private let client: CoreClient
     private let itemIdentifier: NSFileProviderItemIdentifier
+    private let connectIfNeeded: Bool
     private let watch: UUID
 
     init(
         client: CoreClient,
-        itemIdentifier: NSFileProviderItemIdentifier
+        itemIdentifier: NSFileProviderItemIdentifier,
+        connectIfNeeded: Bool = true
     ) {
         self.client = client
         self.itemIdentifier = itemIdentifier
+        self.connectIfNeeded = connectIfNeeded
         self.watch = client.watch(itemId: itemIdentifier)
 
         super.init()
@@ -52,7 +55,7 @@ public class Enumerator: NSObject, NSFileProviderEnumerator {
             return nil
         }
 
-        let entries = try await client.list(for: itemIdentifier)
+        let entries = try await client.list(for: itemIdentifier, connectIfNeeded: connectIfNeeded)
         for entry in entries {
             let item = FPItem(item: entry)
             yield([item])

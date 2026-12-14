@@ -16,7 +16,7 @@ def other_copy(
     app: App, relaunch_app: Callable[[], None], tmp_path: Path
 ) -> Generator[App]:
     """A copy of the app under test at another path, removed before relaunching."""
-    path = tmp_path / "SSHadow.app"
+    path = tmp_path / "TailMount.app"
     subprocess.run(["ditto", app.path, path], check=True)
     other = App(path)
     yield other

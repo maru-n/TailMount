@@ -216,7 +216,7 @@ private func waitUntilOnline(
 }
 
 private let otherExtension = URL(
-    filePath: "/Volumes/SSHadow/SSHadow.app/Contents/PlugIns/Extension.appex"
+    filePath: "/Volumes/SSHadow/TailMount.app/Contents/PlugIns/Extension.appex"
 )
 
 private func waitUntil(
@@ -239,6 +239,76 @@ private func waitUntil(
 }
 
 struct SessionSupervisorTests {
+    @Test func onDemandBrokersWithoutSSHAndSharesConcurrentRequests() async throws {
+        let sandbox = TestSandbox()
+        let config = try sandbox.config
+        let xpc = SpyXPCBroker()
+        let ext = SpyExtensionController()
+        let provider = try await SpySessionProvider(base: sandbox.sessionProvider(), gateFromCall: 1)
+        let supervisor = SessionSupervisor(
+            domain: sandbox.domain, idleTimeout: .milliseconds(40),
+            openSession: provider.provider(), xpc: xpc, ext: ext, onStatusChange: { _ in }
+        )
+        await supervisor.prepareOnDemand { config }
+        #expect(await provider.callCount == 0)
+        #expect(await supervisor.status == .offline(.disconnected))
+        await #expect(throws: CoreError.serverUnreachable) {
+            try await supervisor.withSession(connectIfNeeded: false) { _ in }
+        }
+        #expect(await provider.callCount == 0)
+
+        let first = Task { try await supervisor.withSession { _ in 1 } }
+        await provider.waitUntilGated()
+        let second = Task { try await supervisor.withSession { _ in 2 } }
+        await provider.release()
+        #expect(try await first.value == 1)
+        #expect(try await second.value == 2)
+        #expect(await provider.callCount == 1)
+        try await waitUntil(supervisor, is: .offline(.disconnected))
+        #expect(await xpc.calls.filter { $0 == .teardown }.isEmpty)
+        #expect(await ext.calls.filter { $0 == .suspend || $0 == .remove }.isEmpty)
+
+        let next = Task { try await supervisor.withSession { _ in 3 } }
+        await provider.waitUntilGated()
+        await provider.release()
+        #expect(try await next.value == 3)
+        #expect(await provider.callCount == 2)
+        await supervisor.disable()
+    }
+
+    @Test func onDemandKeepsAnActiveOperationAndDoesNotRetryUnusedFailures() async throws {
+        let sandbox = TestSandbox()
+        let config = try sandbox.config
+        let provider = try await SpySessionProvider(base: sandbox.sessionProvider())
+        let supervisor = SessionSupervisor(
+            domain: sandbox.domain, idleTimeout: .milliseconds(40),
+            openSession: provider.provider(), xpc: SpyXPCBroker(),
+            ext: SpyExtensionController(), onStatusChange: { _ in }
+        )
+        await supervisor.prepareOnDemand { config }
+        let operation = Task {
+            try await supervisor.withSession { _ in
+                try await Task.sleep(for: .milliseconds(200))
+            }
+        }
+        try await waitUntilOnline(supervisor)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(await supervisor.status == .online)
+        try await operation.value
+        try await waitUntil(supervisor, is: .offline(.disconnected))
+
+        await provider.failNextConnects(1, with: .connectionRefused)
+        await #expect(throws: ConnectionError.connectionRefused) {
+            try await supervisor.withSession { _ in }
+        }
+        await #expect(throws: CoreError.serverUnreachable) {
+            try await supervisor.withSession { _ in }
+        }
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(await provider.callCount == 2)
+        await supervisor.disable()
+    }
+
     @Test func withSessionThrowsWhenOffline() async throws {
         let sandbox = TestSandbox()
         let supervisor = try await SessionSupervisor(

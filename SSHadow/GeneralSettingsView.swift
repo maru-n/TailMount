@@ -4,8 +4,6 @@ import SwiftUI
 struct GeneralSettingsView: View {
     @Bindable var settings: SettingsModel
 
-    private static let checkIntervalChoices = [60, 300, 900, 1800, 3600]
-
     private var ignoreFilenames: Binding<[String]> {
         Binding(
             get: { settings.effectiveIgnoreFilenames },
@@ -26,36 +24,29 @@ struct GeneralSettingsView: View {
         Form {
             OpenAtLoginSection()
 
-            Section {
-                Picker("Check for Remote Changes", selection: $settings.pollFrequency) {
-                    ForEach(Self.checkIntervalChoices, id: \.self) { choice in
-                        checkIntervalLabel(choice)
-                    }
-                    Divider()
-                    Text("Manually").tag(SettingsModel.PollFrequency.manual)
-                }
-                .accessibilityIdentifier("checkFrequencyPicker")
-            } header: {
-                Text("Sync")
-            } footer: {
-                Group {
-                    if settings.effectivePollsAutomatically {
-                        Text(
-                            "How often SSHadow looks for changes made on the server. Folders open in Finder are checked more often."
-                        )
-                    } else {
-                        Text(
-                            "Changes made on the server appear when you choose Check for Remote Changes in the menu bar."
-                        )
-                    }
-                }
-                .foregroundStyle(.secondary)
+            Section("Tailscale") {
+                TextField("Default SSH Username", text: Binding(
+                    get: { settings.defaultSSHUser ?? "" },
+                    set: { settings.defaultSSHUser = $0.isEmpty ? nil : $0 }
+                ), prompt: Text(settings.effectiveDefaultSSHUser))
+                TextField("Tailscale CLI Path (optional)", text: Binding(
+                    get: { settings.tailscaleCLIPath ?? "" },
+                    set: { settings.tailscaleCLIPath = $0.isEmpty ? nil : $0 }
+                ))
+                Text("Devices are discovered every 60 seconds. Each device can override the SSH username and authentication method.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("On-Demand Access") {
+                Text("Opening a device in Finder connects over SSH. Connections close after 5 minutes without file access; active transfers stay connected.")
+                Text("Folders refresh when opened. TailMount does not scan the entire server in the background.")
+                    .foregroundStyle(.secondary)
             }
 
             IgnoreFilesSection(
                 customizes: $settings.customizesIgnoreFiles,
                 filenames: ignoreFilenames,
-                inheritedNote: "These are SSHadow's defaults.",
+                inheritedNote: "These are TailMount's defaults.",
                 error: ignoreFilesError
             ) {
                 Text("Connections use these unless they customize their own.")
@@ -64,19 +55,4 @@ struct GeneralSettingsView: View {
         .formStyle(.grouped)
     }
 
-    @ViewBuilder
-    private func checkIntervalLabel(_ seconds: Int) -> some View {
-        let duration = Duration.seconds(seconds)
-        if duration == SettingsModel.defaultPollInterval {
-            Text("Every \(duration.spelledOut) (Default)")
-                .tag(SettingsModel.PollFrequency.automatic(intervalSeconds: nil))
-        } else {
-            Text("Every \(duration.spelledOut)")
-                .tag(
-                    SettingsModel.PollFrequency.automatic(
-                        intervalSeconds: seconds
-                    )
-                )
-        }
-    }
 }

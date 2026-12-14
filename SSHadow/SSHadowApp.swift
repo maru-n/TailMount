@@ -14,32 +14,7 @@ private func startup() {
             + "(version \(SSHadow.version), build \(SSHadow.build))"
     )
     Events.shared.persist(in: SSHadowApp.modelContainer)
-    Task {
-        await reconnectEnabledDomains()
-        await removeOrphanedDomains()
-    }
-}
-
-@MainActor
-private func reconnectEnabledDomains() async {
-    let descriptor = FetchDescriptor<ConnectionConfigModel>(
-        predicate: #Predicate { $0.enabled }
-    )
-    do {
-        for profile in try SSHadowApp.modelContainer.mainContext.fetch(descriptor) {
-            Task { await profile.reconnectOnLaunch() }
-        }
-    } catch {
-        logger.error("Failed to load enabled connections: \(error)")
-    }
-}
-
-private func removeOrphanedDomains() async {
-    guard let enabledIds = await AppDB.shared.enabledIds() else {
-        logger.error("Failed to clean up orphaned domains")
-        return
-    }
-    await DomainRegistry.shared.removeOrphanedDomains(enabledIds: enabledIds)
+    TailscaleCoordinator.shared.start()
 }
 
 @main
@@ -67,6 +42,7 @@ struct SSHadowApp: App {
                 isLoading: Events.shared.isActive || Transfers.shared.isActive
             )
             .modifier(OpensRequestedWindows())
+            .environment(connectionsNavigation)
             .modifier(OpensConnectionsWhenEmpty())
         }
         .menuBarExtraStyle(.window)
@@ -111,7 +87,7 @@ struct SSHadowApp: App {
         .windowResizability(.contentSize)
         .handlesExternalEvents(matching: [])
 
-        Window("About SSHadow", id: "about") {
+        Window("About TailMount", id: "about") {
             AboutView()
                 .environment(activation)
         }

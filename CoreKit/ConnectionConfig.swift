@@ -42,6 +42,7 @@ public struct ConnectionConfig: Message, CustomStringConvertible {
     public let poll: PollSettings?
     public let connectTimeout: Duration
     public let maxReconnectDelay: Duration
+    public var onDemand: Bool = false
 
     public init(
         id: UUID,
@@ -109,7 +110,9 @@ public struct ConnectionConfig: Message, CustomStringConvertible {
     }
 
     public var domain: NSFileProviderDomain {
-        NSFileProviderDomain(id: id, displayName: name)
+        let domain = NSFileProviderDomain(id: id, displayName: name)
+        if onDemand { domain.supportsSyncingTrash = false }
+        return domain
     }
 
     public static func validate(

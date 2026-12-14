@@ -22,6 +22,18 @@ package actor SessionSupervisor {
     private var log: Events<ContinuousClock>.Logger
 
     private lazy var service = CoreService(supervisor: self)
+    typealias ConfigurationProvider = @Sendable () async throws -> ConnectionConfig
+    private var demandConfiguration: ConfigurationProvider?
+    private var demandTask: Task<Void, Error>?
+    private var bridgeReady = false
+    private let idleTimeout: Duration
+    private var idleTask: Task<Void, Never>?
+    private var activeRequests = 0
+    private var disconnectRequested = false
+    private var lastAccess = ContinuousClock.now
+    private var retryAfter: ContinuousClock.Instant?
+    private var savedAnchor: UInt64 = 0
+    private var savedChanges: [Change] = []
 
     private enum State: CustomStringConvertible {
         case offline(OfflineReason)
@@ -91,6 +103,7 @@ package actor SessionSupervisor {
     init(
         domain: NSFileProviderDomain,
         initialBackoff: Duration = .seconds(1),
+        idleTimeout: Duration = .seconds(300),
         openSession: @escaping Session.Provider,
         xpc: XPCBroker? = nil,
         ext: ExtensionController? = nil,
@@ -100,6 +113,7 @@ package actor SessionSupervisor {
         self.domain = domain
 
         self.initialBackoff = initialBackoff
+        self.idleTimeout = idleTimeout
 
         self.openSession = openSession
         self.xpc =
@@ -110,6 +124,45 @@ package actor SessionSupervisor {
         self.onStatusChange = onStatusChange
 
         self.log = events.logger(for: .connection)
+    }
+
+    /// Attach the File Provider service without resolving credentials or opening SSH.
+    func prepareOnDemand(configuration: @escaping ConfigurationProvider) async {
+        demandConfiguration = configuration
+        retryAfter = nil
+        if bridgeReady {
+            if case .offline = state { state = .offline(.disconnected) }
+            await ext.retryUnreachable()
+            return
+        }
+        guard case .offline = state else { return }
+        state = .offline(.disconnected)
+        await ext.resume()
+        await xpc.broker(exporting: service) { [weak self] otherExtension in
+            Task { await self?.unreachable(otherExtension: otherExtension) }
+        }
+        bridgeReady = await xpc.ready()
+        if bridgeReady {
+            await ext.retryUnreachable()
+            logger.notice("On-demand File Provider ready without SSH: \(domain)")
+        }
+    }
+
+    var isOnDemand: Bool { demandConfiguration != nil }
+
+    func currentAnchorWithoutConnecting() async -> UInt64 {
+        if case .online(let session, _) = state { return await session.anchor }
+        return savedAnchor
+    }
+
+    func changesWithoutConnecting(since anchor: UInt64) async -> (UInt64, [Change]) {
+        let pending = anchor < savedAnchor ? savedChanges : []
+        if anchor >= savedAnchor { savedChanges.removeAll() }
+        if case .online(let session, _) = state {
+            let (latest, changes) = await session.changes(since: anchor)
+            return (latest, pending + changes)
+        }
+        return (savedAnchor, pending)
     }
 
     func connect(config: ConnectionConfig) async throws(ConnectionError) {
@@ -147,11 +200,12 @@ package actor SessionSupervisor {
             guard let self else { return }
             await self.fail(error: error)
         }
-        await ext.resume()
-        await xpc.broker(exporting: service) { [weak self] otherExtension in
-            // Not awaited: the first brokering runs inside the task that
-            // going offline cancels.
-            Task { await self?.unreachable(otherExtension: otherExtension) }
+        if demandConfiguration != nil { await session.resumeAnchor(savedAnchor) }
+        if demandConfiguration == nil {
+            await ext.resume()
+            await xpc.broker(exporting: service) { [weak self] otherExtension in
+                Task { await self?.unreachable(otherExtension: otherExtension) }
+            }
         }
         await session.start()
 
@@ -188,6 +242,12 @@ package actor SessionSupervisor {
     }
 
     func disable() async {
+        let wasOnDemand = demandConfiguration != nil
+        demandConfiguration = nil
+        bridgeReady = false
+        idleTask?.cancel()
+        let pendingDemand = demandTask
+        pendingDemand?.cancel()
         switch state {
         case .offline:
             state = .offline(.disabled)
@@ -201,12 +261,28 @@ package actor SessionSupervisor {
         case .disconnecting:
             state = .disconnecting(.disabled)
         }
+        _ = try? await pendingDemand?.value
+        if wasOnDemand { await xpc.teardown() }
         await ext.remove()
         log.notice("Disconnected from \(domain.displayName)")
         logger.notice("Supervisor disabled: \(domain)")
     }
 
     func pause() async {
+        if let configuration = demandConfiguration {
+            disconnectRequested = true
+            if case .online = state {
+                if activeRequests == 0 { await disconnectOnDemand(force: true) }
+            } else {
+                demandTask?.cancel()
+                if case .connecting(let task, _) = state {
+                    await cancel(task, reason: .disconnected)
+                    bridgeReady = false
+                    await prepareOnDemand(configuration: configuration)
+                }
+            }
+            return
+        }
         switch state {
         case .connecting(let task, _):
             await cancel(task, reason: .paused)
@@ -228,7 +304,10 @@ package actor SessionSupervisor {
         logger.notice("Supervisor paused: \(domain)")
     }
 
-    func update(config newConfig: ConnectionConfig) async {
+    func update(config suppliedConfig: ConnectionConfig) async {
+        var newConfig = suppliedConfig
+        if demandConfiguration != nil { newConfig.onDemand = true }
+        retryAfter = nil
         switch state {
         case .connecting(let task, let config) where config != newConfig:
             state = .connecting(task, newConfig)
@@ -252,11 +331,23 @@ package actor SessionSupervisor {
     private func fail(error: ConnectionError) async {
         guard case .online(let session, let config) = state else { return }
         log.warning("Lost connection to \(config.name)")
+        if demandConfiguration != nil {
+            state = .disconnecting(.failed(error))
+            let (anchor, changes) = await session.changes(since: 0)
+            savedAnchor = anchor
+            savedChanges.append(contentsOf: changes)
+            await session.stop()
+            await session.close()
+            state = .offline(.failed(error))
+            retryAfter = .now + .seconds(30)
+            return
+        }
         await disconnect(session, reason: .failed(error))
         reconnect(config: config)
     }
 
     private func unreachable(otherExtension: URL?) async {
+        bridgeReady = false
         let reason = OfflineReason.xpcUnreachable(
             otherExtension: otherExtension
         )
@@ -267,6 +358,9 @@ package actor SessionSupervisor {
             await cancel(task, reason: reason)
         case .online(let session, _):
             await disconnect(session, reason: reason)
+        case .offline where demandConfiguration != nil:
+            state = .offline(reason)
+            return
         case .offline, .disconnecting:
             return
         }
@@ -368,12 +462,92 @@ package actor SessionSupervisor {
 
     @discardableResult
     func withSession<T: Sendable>(
+        connectIfNeeded: Bool = true,
         _ operation: @Sendable (Session) async throws -> T
     ) async throws -> T {
+        if connectIfNeeded, demandConfiguration != nil {
+            try await ensureDemandConnection()
+        }
         guard case .online(let session, _) = state else {
             throw CoreError.serverUnreachable
         }
+        activeRequests += 1
+        idleTask?.cancel()
+        defer {
+            activeRequests -= 1
+            if connectIfNeeded { lastAccess = .now }
+            scheduleIdleDisconnect()
+        }
         return try await operation(session)
+    }
+
+    private func ensureDemandConnection() async throws {
+        if case .online = state { return }
+        if let task = demandTask { return try await task.value }
+        guard let configuration = demandConfiguration else {
+            throw CoreError.serverUnreachable
+        }
+        guard retryAfter.map({ ContinuousClock.now >= $0 }) ?? true else {
+            throw CoreError.serverUnreachable
+        }
+        let task = Task {
+            do {
+                var config = try await configuration()
+                config.onDemand = true
+                try Task.checkCancellation()
+                if !self.bridgeReady {
+                    await self.prepareOnDemand(configuration: configuration)
+                }
+                guard self.bridgeReady else { throw CoreError.serviceUnreachable }
+                try await self.connect(config: config)
+                self.disconnectRequested = false
+            } catch {
+                self.retryAfter = .now + .seconds(30)
+                if self.demandConfiguration != nil, case .offline = self.state {
+                    self.state = .offline(.failed(ConnectionError(from: error)))
+                }
+                if let error = error as? ConnectionError,
+                    [.authenticationFailed, .invalidPrivateKey].contains(error)
+                {
+                    NotificationCenter.default.post(name: AppDB.authenticationRequired, object: self.domain.id)
+                }
+                throw error
+            }
+        }
+        demandTask = task
+        defer { demandTask = nil }
+        try await task.value
+    }
+
+    private func scheduleIdleDisconnect() {
+        guard demandConfiguration != nil, activeRequests == 0,
+            case .online = state
+        else { return }
+        idleTask?.cancel()
+        let deadline = disconnectRequested ? ContinuousClock.now : lastAccess + idleTimeout
+        idleTask = Task { [weak self] in
+            do { try await Task.sleep(until: deadline, clock: .continuous) }
+            catch { return }
+            guard let self else { return }
+            await self.disconnectOnDemand(force: self.disconnectRequested)
+        }
+    }
+
+    private func disconnectOnDemand(force: Bool = false) async {
+        guard !Task.isCancelled, activeRequests == 0,
+            force || ContinuousClock.now >= lastAccess + idleTimeout,
+            case .online(let session, _) = state
+        else { return }
+        idleTask?.cancel()
+        disconnectRequested = false
+        state = .disconnecting(.disconnected)
+        let (anchor, changes) = await session.changes(since: 0)
+        savedAnchor = anchor
+        savedChanges.append(contentsOf: changes)
+        await session.stop()
+        await session.close()
+        state = .offline(.disconnected)
+        logger.notice("Idle SSH disconnected; Finder domain retained: \(domain)")
     }
 }
 

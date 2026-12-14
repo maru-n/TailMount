@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "733470882F22037100B8181D"
-               BuildableName = "SSHadow.app"
+               BuildableName = "TailMount.app"
                BlueprintName = "SSHadow"
                ReferencedContainer = "container:SSHadow.xcodeproj">
             </BuildableReference>
@@ -137,7 +137,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "733470882F22037100B8181D"
-            BuildableName = "SSHadow.app"
+            BuildableName = "TailMount.app"
             BlueprintName = "SSHadow"
             ReferencedContainer = "container:SSHadow.xcodeproj">
          </BuildableReference>
@@ -154,7 +154,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "733470882F22037100B8181D"
-            BuildableName = "SSHadow.app"
+            BuildableName = "TailMount.app"
             BlueprintName = "SSHadow"
             ReferencedContainer = "container:SSHadow.xcodeproj">
          </BuildableReference>

@@ -1,4 +1,7 @@
 # Generated
+.DS_Store
+.build/
+.swiftpm/
 build/
 xcuserdata/
 logs/
@@ -6,5 +9,6 @@ __pycache__/
 
 # Env
 .env
+Config.local.xcconfig
 
 # Temp

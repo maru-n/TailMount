@@ -4,7 +4,7 @@ import Testing
 @testable import CoreKit
 
 private let installed = URL(
-    filePath: "/Applications/SSHadow.app/Contents/PlugIns/Extension.appex"
+    filePath: "/Applications/TailMount.app/Contents/PlugIns/Extension.appex"
 )
 
 struct XPCBrokerTests {
@@ -32,7 +32,7 @@ struct XPCBrokerTests {
     @Test func extensionFromAnotherCopyIsWrong() {
         let connected = URL(
             filePath:
-                "/Volumes/SSHadow/SSHadow.app/Contents/PlugIns/Extension.appex"
+                "/Volumes/SSHadow/TailMount.app/Contents/PlugIns/Extension.appex"
         )
 
         #expect(
